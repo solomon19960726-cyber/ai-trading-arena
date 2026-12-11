@@ -46,7 +46,6 @@ jobs:
           # Google 試算表下單（sheets.py），二選一，都沒設就不讀：
           GOOGLE_SA_KEY: ${{ secrets.GOOGLE_SA_KEY }}                 # (a) 服務帳號金鑰 JSON：可讀可回寫「引擎處理結果」
           ORDERS_CSV_CLAUDE: ${{ secrets.ORDERS_CSV_CLAUDE }}         # (b) 各隊「發布到網路 → CSV」網址：只讀
-          ORDERS_CSV_AGY: ${{ secrets.ORDERS_CSV_AGY }}
           ORDERS_CSV_SPARK: ${{ secrets.ORDERS_CSV_SPARK }}
           ORDERS_CSV_MUSE: ${{ secrets.ORDERS_CSV_MUSE }}
         run: |

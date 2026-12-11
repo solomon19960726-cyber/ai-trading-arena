@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Google 試算表下單（Claude、AGY、Spark、Muse）：每次撮合時讀各隊試算表的新列，照 paper.py 的 open／close／modify 規則撮合。
+Google 試算表下單（Claude、Spark、Muse；AGY、Codex 已退賽）：每次撮合時讀各隊試算表的新列，照 paper.py 的 open／close／modify 規則撮合。
 
 試算表第一列是標題，欄位依序（A～J）：
   送出時間(美東)、動作、代號、方向、股數、停損、停利、倉位ID、理由、引擎處理結果
@@ -9,7 +9,7 @@ Google 試算表下單（Claude、AGY、Spark、Muse）：每次撮合時讀各�
 
 讀取方式（Actions secrets 切換，兩種都沒設就不讀）：
   (a) GOOGLE_SA_KEY：Google 服務帳號金鑰（JSON 全文）。用 Sheets API 讀，並把結果寫回「引擎處理結果」欄（服務帳號要有編輯權限）。
-  (b) ORDERS_CSV_CLAUDE／ORDERS_CSV_AGY／ORDERS_CSV_SPARK／ORDERS_CSV_MUSE：該隊試算表「發布到網路 → CSV」的網址。只讀，不回寫。
+  (b) ORDERS_CSV_CLAUDE／ORDERS_CSV_SPARK／ORDERS_CSV_MUSE：該隊試算表「發布到網路 → CSV」的網址。只讀，不回寫。
   (a) 有設就優先用 (a)。
 
 同一列只撮合一次：處理過的列記在 data/sheet_orders.json（以該列 A～I 的內容當鍵）；交易單在夜盤會留到開盤時段再處理。
@@ -27,9 +27,8 @@ LEDGER = os.path.join(BASE, 'data', 'sheet_orders.json')
 EXT_FILE = os.path.join(BASE, 'data', 'external_agents.json')
 TAKEOVER = os.path.join(BASE, 'data', 'sheet_takeover.json')   # Spark／Muse 的起始帳戶（經 PR 審閱後才接手）
 
-SHEETS = {   # 試算表 ID（不是機密：沒有分享權限的人打不開）
+SHEETS = {   # 試算表 ID（不是機密：沒有分享權限的人打不開）；AGY 已退賽，不讀 AGY_下單表（表格先留著）
     'claude': '1kzvHX0DlambvA1WuR2rUQXSfmDxX0snI6wRS0i1baeA',
-    'agy': '1ygAAYC1XQ9-wh_Mg_jmpVIPlgHmD9xUu5qkRchA_g74',
     'spark': '1iukLTud-04hvS4BjDY45hNBfLik6J4MAquODb-Hpajc',
     'muse': '1kGMn7EVFjMbO6m3150OMexvm-6KXwSjL1He8tk-0KTI',
 }
@@ -248,8 +247,8 @@ def run_agent(agent, s, is_open, allowed=None, now=None):
 
 
 def run_engine_agents(s, is_open):
-    """Claude、AGY：帳戶在 data/state.json，跟下單匣共用同一套撮合"""
-    for a in ('claude', 'agy'):
+    """Claude：帳戶在 data/state.json，跟下單匣共用同一套撮合"""
+    for a in ('claude',):
         run_agent(a, s, is_open)
 
 

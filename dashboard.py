@@ -22,12 +22,12 @@ UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 
 AGENT_META = {
     'claude': {'name': 'Claude', 'org': 'Anthropic', 'style': '', 'color': '#10b981', 'engine': '本機撮合引擎'},
-    'agy':    {'name': 'AGY',    'org': 'Antigravity', 'style': '', 'color': '#38bdf8', 'engine': '本機撮合引擎'},
+    'agy':    {'name': 'AGY',    'org': 'Antigravity', 'style': '', 'color': '#38bdf8', 'engine': '已退賽'},
     'codex':  {'name': 'Codex',  'org': 'OpenAI',    'style': '', 'color': '#f59e0b', 'engine': '已退賽'},
     'spark':  {'name': 'Spark',  'org': 'Google Gemini', 'style': '', 'color': '#a855f7', 'engine': '雲端獨立推播'},
     'muse':   {'name': 'Muse',   'org': 'Meta',      'style': '', 'color': '#ec4899', 'engine': '雲端獨立推播'},
 }
-RETIRED = {'codex': '2026-12-11'}   # 已退賽：保留戰績與交易紀錄，名字後面標「（已退賽）」
+RETIRED = {'codex': '2026-12-11', 'agy': '2026-12-11'}   # 已退賽：保留戰績與交易紀錄，名字後面標「（已退賽）」
 
 
 def et_now():

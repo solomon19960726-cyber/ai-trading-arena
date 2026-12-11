@@ -13,7 +13,7 @@ CURVE = os.path.join(DATA, 'equity_curve.json')
 STATE = os.path.join(DATA, 'state.json')
 EXT = os.path.join(DATA, 'external_agents.json')
 COLORS = {'claude': '#10b981', 'agy': '#38bdf8', 'codex': '#f59e0b', 'spark': '#a855f7', 'muse': '#ec4899'}
-NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex（已退賽）', 'spark': 'Spark', 'muse': 'Muse'}
+NAMES = {'claude': 'Claude', 'agy': 'AGY（已退賽）', 'codex': 'Codex（已退賽）', 'spark': 'Spark', 'muse': 'Muse'}
 UA = {'User-Agent': 'DiscordBot (paper-trading, 1.0)', 'Content-Type': 'application/json'}
 
 

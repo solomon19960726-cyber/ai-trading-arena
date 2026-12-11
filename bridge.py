@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 雲端模式的本機橋接（電腦開著時，agy 的 paper-engine 每 15 分鐘呼叫 paper.py run 就會跑這裡）：
-- 把 orders/inbox/<claude|agy>/ 的新單送到 GitHub 上同一個位置，送成功就移到 orders/sent/
+- 把 orders/inbox/claude/ 的新單送到 GitHub 上同一個位置，送成功就移到 orders/sent/
 - 把雲端最新的 data/state.json 等抓回本機，讓 `paper.py status <自己>` 看到的是雲端撮合後的結果
 需要：github_token.txt（第一行：GitHub fine-grained token，只給這個 repo 的 Contents 讀寫；第二行：owner/repo）
 這個檔不會上傳 GitHub（.gitignore）。
@@ -38,7 +38,7 @@ def _log(msg):
 def push_orders():
     sent = os.path.join(BASE, 'orders', 'sent')
     os.makedirs(sent, exist_ok=True)
-    for agent in ('claude', 'agy'):   # Codex 已退賽；Claude、AGY 改用 Google 試算表下單後，這裡只是舊方式的備援
+    for agent in ('claude',):   # Codex、AGY 已退賽；Claude 改用 Google 試算表下單後，這裡只是舊方式的備援
         for fp in sorted(glob.glob(os.path.join(BASE, 'orders', 'inbox', agent, '*.json'))):
             name = os.path.basename(fp)
             try:

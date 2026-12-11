@@ -34,7 +34,8 @@ DONE = os.path.join(BASE, 'orders', 'done')
 WEBHOOK_FILES = [os.path.join(BASE, 'paper_webhook.txt'),
                  r'C:\Users\EVA\.gemini\antigravity\scratch\claude_migration\上車提醒_webhook.txt']
 AGENTS = ['claude', 'agy', 'codex']  # Muse、Spark 的帳戶在 data/external_agents.json（試算表下單時一樣由本引擎撮合，見 sheets.py）
-RETIRED = {'codex': '2026-12-11'}     # 已退賽：保留戰績與交易紀錄，不再接受新單
+RETIRED = {'codex': '2026-12-11', 'agy': '2026-12-11'}   # 已退賽：保留戰績與交易紀錄，不再接受新單
+FROZEN = {'agy'}   # 退賽時還有持倉、處理方式待決定：先不檢查停損停利（不平倉、不改），淨值照現價算
 NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'muse': 'Muse', 'spark': 'Spark'}
 START_CASH = 10000.0
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
@@ -277,6 +278,8 @@ def handle_order(s, o, allowed=None):
 
 def check_exits(s):
     for p in list(s['positions']):
+        if p.get('agent') in FROZEN:   # 退賽隊伍的持倉待決定，先不動
+            continue
         try:
             bars = [b for b in chart(p['ticker'])['bars'] if b['t'] >= p['last_check'] - 300]
         except Exception as e:
@@ -503,7 +506,7 @@ def cmd_run():
                     json.dump(keep, f, ensure_ascii=False, indent=2)
         else:
             shutil.move(fp, os.path.join(DONE, n.strftime('%Y%m%d_%H%M_') + os.path.basename(fp)))
-    import sheets   # Google 試算表下單（Claude、AGY 撮合到 state.json；Spark、Muse 撮合到 external_agents.json）
+    import sheets   # Google 試算表下單（Claude 撮合到 state.json；Spark、Muse 撮合到 external_agents.json）
     sheets.run_engine_agents(s, is_open)
     if is_open:
         check_exits(s)
