@@ -57,9 +57,10 @@ test('停損停利：5 分 K、同根都碰算停損、跳空用開盤價、沒�
   Core.checkExit(s, c, s.positions[0]);
   assert.deepStrictEqual([s.trades[0].exit_reason, s.trades[0].exit, s.accounts.claude.cash], ['停利', 110, 10100]);
   [s, c] = mk([]);
-  c.quote = () => ({ price: 94, time: 2000, bars: [] });
+  c.quote = () => ({ price: 94, time: 2000, bars: [], source: 'googlefinance' });
   Core.checkExit(s, c, s.positions[0]);
   assert.strictEqual(s.trades[0].exit, 94);   // GOOGLEFINANCE 模式：只看現價
+  assert.deepStrictEqual([s.trades[0].exit_source, s.trades[0].exit_reason], ['googlefinance', '停損（無 5 分 K，以現價判斷）']);
   [s, c] = mk([{ t: 1500, o: 100, h: 105, l: 97, c: 101 }]);
   Core.checkExit(s, c, s.positions[0]);
   assert.deepStrictEqual([s.positions.length, s.positions[0].last_check], [1, 1797000000]);

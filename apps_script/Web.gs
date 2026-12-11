@@ -38,17 +38,20 @@ function webData_() {
              ret: Core.round(st.ret, 2), cash: Core.round(st.cash, 2), n: st.n, win: st.win === null ? null : Math.round(st.win),
              avg_r: st.avg_r === null ? null : Core.round(st.avg_r, 2), mdd: Core.round(st.mdd, 1) };
   }).sort(function (x, y) { return y.equity - x.equity; });
+  var qs = {};
+  try { qs = JSON.parse(s.meta.quote_sources || '{}'); } catch (e) { qs = {}; }
   return {
     updated: s.meta.updated || '',
+    quote_sources: { at: qs.at || '', yahoo: qs.yahoo || [], googlefinance: qs.googlefinance || [] },
     agents: agents,
     positions: s.positions.map(function (p) {
       var px = prices[p.ticker] !== undefined ? prices[p.ticker] : p.entry;
       return { agent: p.agent, id: p.id, ticker: p.ticker, side: p.side, qty: p.qty, entry: p.entry, price: px, stop: p.stop, target: p.target,
-               pnl: Core.round(Core.unreal(p, px), 2), reason: String(p.reason || '').slice(0, 200) };
+               pnl: Core.round(Core.unreal(p, px), 2), reason: String(p.reason || '').slice(0, 200), src: p.price_source || '' };
     }),
     trades: s.trades.slice(-60).reverse().map(function (t) {
       return { agent: t.agent, ticker: t.ticker, side: t.side, qty: t.qty, entry: t.entry, exit: t.exit, closed_at: t.closed_at,
-               why: String(t.exit_reason || '').slice(0, 80), pnl: t.pnl, r: t.r_multiple };
+               why: String(t.exit_reason || '').slice(0, 80), pnl: t.pnl, r: t.r_multiple, src: t.exit_source || '' };
     }),
     curve: s.curve.slice(-400),
     daily: s.equity_history

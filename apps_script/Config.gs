@@ -6,7 +6,7 @@
  *   DISCORD_WEBHOOK  Discord webhook 網址（必填才會推播）
  *   LEDGER_ID        帳本試算表 ID（setup() 會自動建立並寫入）
  *   FOLDER_NAME      雲端硬碟資料夾名稱（預設「AI 交易對戰」）
- *   QUOTE_SOURCE     報價來源：yahoo（預設）／googlefinance／auto（先 Yahoo，失敗改 GOOGLEFINANCE）
+ *   QUOTE_SOURCE     報價來源：auto（預設，茂選定：先 Yahoo，抓不到或被擋改 GOOGLEFINANCE）／yahoo／googlefinance
  *   DRY_RUN          設成 1 時不推 Discord、不回寫下單表（試跑用）
  */
 var CFG = {

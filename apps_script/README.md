@@ -27,9 +27,9 @@
 - 觸發器每天總執行時間上限約 90 分鐘。每 15 分鐘一輪＝每天 96 輪，平均每輪要在 50 秒內。一般一輪約 5–20 秒（讀三張表＋存帳本）；休市又沒有新單時不重抓報價。
 - UrlFetch 每天 2 萬次，夠用（每輪大約 每檔持倉 1 次＋SPY 1 次＋Discord 幾次）。
 
-## 報價來源：GOOGLEFINANCE 還是 Yahoo？（請茂選）
+## 報價來源：以 Yahoo 為主，GOOGLEFINANCE 當備援（茂已選定）
 
-用指令碼屬性 `QUOTE_SOURCE` 切換：`yahoo`（預設）、`googlefinance`、`auto`（先 Yahoo，失敗改 GOOGLEFINANCE）。可以在編輯器執行 `compareQuotes()`，在執行紀錄裡看兩邊的價格與時間。
+預設 `auto`：每輪先用 Yahoo；這一輪 Yahoo 抓不到或被擋，就整輪改用 GOOGLEFINANCE（不再每檔重試，省時間）。指令碼屬性 `QUOTE_SOURCE` 也可設成 `yahoo` 或 `googlefinance` 只用一種。可以在編輯器執行 `compareQuotes()`，在執行紀錄裡看兩邊的價格與時間。
 
 | | Yahoo（UrlFetch） | GOOGLEFINANCE（試算表公式） |
 |---|---|---|
@@ -40,7 +40,11 @@
 | 規則一致性 | 跟 GitHub 版完全相同 | 盤前盤後不能成交（只有現價）、停損停利判斷較粗 |
 | 條款 | 非官方用途，Yahoo 沒有承諾穩定 | Google 官方函式 |
 
-**建議**：用 `auto`。平常走 Yahoo，規則跟現在一樣；Yahoo 擋住時自動改 GOOGLEFINANCE，比賽不中斷（那一輪的停損停利只看現價）。如果 Yahoo 常常被擋，再改成 `googlefinance`，並在 RULES 寫明「只在正常盤成交、停損停利以每 15 分鐘現價判斷」。
+**每次用的是哪個來源，都會標出來**：
+- 下單表 J 欄：例如「成交 NVDA 多 10股 @200.00（報價 Yahoo）｜倉位ID …」；平倉、停損停利的 Discord 訊息也附「（報價 GOOGLEFINANCE）」。
+- 帳本：「持倉」與「交易」的 `price_source`（進場報價）、「交易」的 `exit_source`（出場報價）；改用 GOOGLEFINANCE 時，「紀錄」分頁會寫哪幾檔、Yahoo 的錯誤訊息；每輪的來源統計存在「設定紀錄」的 `quote_sources`。
+- 網頁：標題下方顯示「最近一輪報價來源：Yahoo N 檔、GOOGLEFINANCE M 檔」；持倉表有「成交報價」欄、平倉表有「出場報價」欄；帳戶頁的持倉與平倉也附來源。
+- 用 GOOGLEFINANCE 判斷停損停利時（沒有 5 分 K），出場原因會寫「停損（無 5 分 K，以現價判斷）」。
 
 ## 檔案
 - `appsscript.json`：專案設定（時區美東、V8、網頁應用程式公開唯讀、權限範圍）
@@ -75,7 +79,7 @@
 ### 二、指令碼屬性
 「專案設定」→ 最下面「指令碼屬性」→ 新增：
 - `DISCORD_WEBHOOK`：Discord webhook 網址。試跑期間先不要填，或另外開一個測試頻道的 webhook，避免跟 GitHub 引擎重複推。
-- `QUOTE_SOURCE`：`auto`（建議）、`yahoo` 或 `googlefinance`
+- `QUOTE_SOURCE`：可以不設（預設 `auto`：Yahoo 為主、GOOGLEFINANCE 備援）
 - `DRY_RUN`：`1`（試跑期間：不推 Discord、不回寫下單表 J 欄；切換時刪掉）
 
 ### 三、授權並建立帳本

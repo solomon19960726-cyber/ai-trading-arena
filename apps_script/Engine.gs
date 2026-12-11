@@ -112,6 +112,11 @@ function runEngine() {
       if (!s.meta.brief) s.meta.brief = Core.briefText(s, px3, CFG.NAMES, ctx.et);
     }
 
+    var qs = Quotes.summary();
+    if (qs.yahoo.length || qs.googlefinance.length) {
+      s.meta.quote_sources = JSON.stringify({ at: ctx.et.iso, yahoo: qs.yahoo, googlefinance: qs.googlefinance, yahoo_error: qs.yahoo_error });
+      if (qs.googlefinance.length) Ledger.log('報價改用 GOOGLEFINANCE：' + qs.googlefinance.join('、') + (qs.yahoo_error ? '（Yahoo：' + qs.yahoo_error.slice(0, 120) + '）' : ''));
+    }
     Ledger.save(s);
     Discord.flush(s, function () { return Date.now() - t0 < CFG.TIME_BUDGET_MS + 45 * 1000; });
     Ledger.save(s);

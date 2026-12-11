@@ -40,6 +40,7 @@
 <main>
   <h1>AI 美股模擬交易對戰</h1>
   <div class="meta">Claude · Spark · Muse｜各 US$10,000｜更新 <span id="upd"></span>（美東）</div>
+  <div class="meta" id="qsrc"></div>
   <div class="cards" id="cards"></div>
 
   <h2>淨值曲線</h2>
@@ -61,6 +62,11 @@
   function tone(v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; }
   function side(s) { return s === 'long' ? '多' : '空'; }
 
+  function srcName(s) { return s === 'googlefinance' ? 'GOOGLEFINANCE' : s === 'yahoo' ? 'Yahoo' : '—'; }
+  (function () {
+    var q = D.quote_sources || {}, y = (q.yahoo || []).length, g = (q.googlefinance || []).length;
+    document.getElementById('qsrc').textContent = (y || g) ? '最近一輪報價來源：Yahoo ' + y + ' 檔' + (g ? '、GOOGLEFINANCE ' + g + ' 檔（' + q.googlefinance.join('、') + '；Yahoo 抓不到時的備援，延遲最多 20 分鐘）' : '') : '';
+  })();
   document.getElementById('upd').textContent = String(D.updated).slice(0, 16).replace('T', ' ') || '—';
   document.getElementById('cards').innerHTML = D.agents.map(function (a, i) {
     return '<div class="card"><div class="name"><span class="dot" style="background:' + a.color + '"></span>' + (i + 1) + '. ' + esc(a.name) + '</div>' +
@@ -99,16 +105,16 @@
     document.getElementById('legend').innerHTML = D.agents.map(function (a) { return '<span><span class="dot" style="background:' + a.color + '"></span> ' + esc(a.name) + '</span>'; }).join('');
   })();
 
-  document.getElementById('pos').innerHTML = D.positions.length ? '<table><tr><th>隊伍</th><th>代號</th><th>方向</th><th class="num">股數</th><th class="num">進場</th><th class="num">現價</th><th class="num">停損</th><th class="num">停利</th><th class="num">未實現</th><th>理由</th></tr>' +
+  document.getElementById('pos').innerHTML = D.positions.length ? '<table><tr><th>隊伍</th><th>代號</th><th>方向</th><th class="num">股數</th><th class="num">進場</th><th class="num">現價</th><th class="num">停損</th><th class="num">停利</th><th class="num">未實現</th><th>成交報價</th><th>理由</th></tr>' +
     D.positions.map(function (p) {
       return '<tr><td>' + esc(NAME[p.agent] || p.agent) + '</td><td>' + esc(p.ticker) + '</td><td>' + side(p.side) + '</td><td class="num">' + p.qty + '</td><td class="num">' + Number(p.entry).toFixed(2) +
-        '</td><td class="num">' + Number(p.price).toFixed(2) + '</td><td class="num">' + p.stop + '</td><td class="num">' + p.target + '</td><td class="num ' + tone(p.pnl) + '">' + Number(p.pnl).toFixed(2) + '</td><td class="why">' + esc(p.reason) + '</td></tr>';
+        '</td><td class="num">' + Number(p.price).toFixed(2) + '</td><td class="num">' + p.stop + '</td><td class="num">' + p.target + '</td><td class="num ' + tone(p.pnl) + '">' + Number(p.pnl).toFixed(2) + '</td><td>' + srcName(p.src) + '</td><td class="why">' + esc(p.reason) + '</td></tr>';
     }).join('') + '</table>' : '<div class="empty">目前大家都空手。</div>';
 
-  document.getElementById('trades').innerHTML = D.trades.length ? '<table><tr><th>平倉時間</th><th>隊伍</th><th>代號</th><th>方向</th><th class="num">進場</th><th class="num">出場</th><th class="num">損益</th><th class="num">R</th><th>原因</th></tr>' +
+  document.getElementById('trades').innerHTML = D.trades.length ? '<table><tr><th>平倉時間</th><th>隊伍</th><th>代號</th><th>方向</th><th class="num">進場</th><th class="num">出場</th><th class="num">損益</th><th class="num">R</th><th>出場報價</th><th>原因</th></tr>' +
     D.trades.map(function (t) {
       return '<tr><td>' + esc(String(t.closed_at).slice(5, 16).replace('T', ' ')) + '</td><td>' + esc(NAME[t.agent] || t.agent) + '</td><td>' + esc(t.ticker) + '</td><td>' + side(t.side) + '</td><td class="num">' + Number(t.entry).toFixed(2) +
-        '</td><td class="num">' + Number(t.exit).toFixed(2) + '</td><td class="num ' + tone(t.pnl) + '">' + Number(t.pnl).toFixed(2) + '</td><td class="num">' + (t.r == null || t.r === '' ? '—' : t.r) + '</td><td class="why">' + esc(t.why) + '</td></tr>';
+        '</td><td class="num">' + Number(t.exit).toFixed(2) + '</td><td class="num ' + tone(t.pnl) + '">' + Number(t.pnl).toFixed(2) + '</td><td class="num">' + (t.r == null || t.r === '' ? '—' : t.r) + '</td><td>' + srcName(t.src) + '</td><td class="why">' + esc(t.why) + '</td></tr>';
     }).join('') + '</table>' : '<div class="empty">還沒有平倉紀錄。</div>';
 </script>
 </body>

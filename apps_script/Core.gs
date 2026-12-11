@@ -8,7 +8,7 @@
  * ctx 由呼叫端提供：
  *   ctx.et    {date:'YYYY-MM-DD', min:分鐘數, wd:0=週日…6=週六, iso:'…-05:00'}（美東）
  *   ctx.nowTs 現在的 Unix 秒
- *   ctx.quote(ticker) → {price, time, bars:[{t,o,h,l,c}]}（bars 可以是空陣列：沒有 5 分 K 時改用現價判斷）
+ *   ctx.quote(ticker) → {price, time, bars:[{t,o,h,l,c}], source:'yahoo'|'googlefinance'}（bars 可以是空陣列：沒有 5 分 K 時改用現價判斷）
  *   ctx.newId() → 6 碼倉位ID
  *   ctx.log(msg)
  */
@@ -23,6 +23,8 @@ var Core = (function () {
   function round(v, n) { var m = Math.pow(10, n === undefined ? 2 : n); return Math.round(v * m) / m; }
   function fx(v) { return Number(v).toFixed(2); }
   function sideZh(s) { return s === 'long' ? '多' : '空'; }
+  function srcLabel(s) { return s === 'googlefinance' ? 'GOOGLEFINANCE' : s === 'yahoo' ? 'Yahoo' : ''; }
+  function srcTag(s) { return s ? '（報價 ' + srcLabel(s) + '）' : ''; }
 
   function emptyState() {
     return { accounts: {}, positions: [], trades: [], rejected: [], processed: {}, events: [],
@@ -62,20 +64,20 @@ var Core = (function () {
 
   function event(s, agent, text, title) { s.events.push({ agent: agent, title: title || '交易動態', text: text }); }
 
-  function closePos(s, ctx, p, price, why) {
+  function closePos(s, ctx, p, price, why, source) {
     var pnl = unreal(p, price);
     s.accounts[p.agent].cash = round(s.accounts[p.agent].cash + posValue(p, price), 4);
     var risk = Math.abs(p.entry - (p.stop0 !== undefined ? p.stop0 : p.stop)) * p.qty;
     s.positions = s.positions.filter(function (x) { return x !== p; });
     var t = JSON.parse(JSON.stringify(p));
     t.exit = round(price, 4); t.closed_at = ctx.et.iso; t.exit_reason = why;
-    t.pnl = round(pnl, 2); t.r_multiple = risk ? round(pnl / risk, 2) : null;
+    t.pnl = round(pnl, 2); t.r_multiple = risk ? round(pnl / risk, 2) : null; t.exit_source = source || '';
     delete t.last_check;
     s.trades.push(t);
     ctx.log(p.agent + ' 平倉 ' + p.ticker + ' ' + p.side + ' ' + p.qty + '股 @' + fx(price) + '（' + why + '）損益 ' + fx(pnl));
     var icon = why.indexOf('停損') === 0 ? '🔴' : why.indexOf('停利') === 0 ? '🟢' : '⚪';
     event(s, p.agent, icon + ' 平倉 ' + p.ticker + ' ' + sideZh(p.side) + ' ' + p.qty + '股 @' + fx(price) + '（進場 ' + fx(p.entry) + '）｜' +
-          why + '｜損益 ' + (pnl >= 0 ? '+' : '') + fx(pnl) + '（' + (t.r_multiple === null ? '—' : t.r_multiple) + 'R）');
+          why + '｜損益 ' + (pnl >= 0 ? '+' : '') + fx(pnl) + '（' + (t.r_multiple === null ? '—' : t.r_multiple) + 'R）' + srcTag(source));
     return t;
   }
 
@@ -101,8 +103,8 @@ var Core = (function () {
         return reject(s, ctx, o, '代號／股數／停損／停利 缺少或格式錯誤');
       if ((side !== 'long' && side !== 'short') || qty <= 0 || Math.floor(qty) !== qty)
         return reject(s, ctx, o, '方向要 long 或 short，股數要是正整數');
-      var price;
-      try { price = ctx.quote(tk).price; } catch (e) { return reject(s, ctx, o, tk + ' 報價失敗：' + e.message); }
+      var price, src;
+      try { var q0 = ctx.quote(tk); price = q0.price; src = q0.source || ''; } catch (e) { return reject(s, ctx, o, tk + ' 報價失敗：' + e.message); }
       if (!(price > 0)) return reject(s, ctx, o, tk + ' 沒有報價');
       if (side === 'long' && !(stop < price && price < target)) return reject(s, ctx, o, '多單需 停損 < 現價 ' + fx(price) + ' < 停利');
       if (side === 'short' && !(target < price && price < stop)) return reject(s, ctx, o, '空單需 停利 < 現價 ' + fx(price) + ' < 停損');
@@ -110,12 +112,12 @@ var Core = (function () {
       if (cost > cash + 1e-6) return reject(s, ctx, o, '現金不足：需 ' + fx(cost) + '，剩 ' + fx(cash));
       s.accounts[agent].cash = round(cash - cost, 4);
       var p = { id: ctx.newId(), agent: agent, ticker: tk, side: side, qty: qty, entry: round(price, 4), stop: stop, stop0: stop,
-                target: target, reason: String(o.reason || '').slice(0, 300), opened_at: ctx.et.iso, last_check: ctx.nowTs };
+                target: target, reason: String(o.reason || '').slice(0, 300), opened_at: ctx.et.iso, last_check: ctx.nowTs, price_source: src };
       s.positions.push(p);
       ctx.log(agent + ' 開倉 ' + tk + ' ' + side + ' ' + qty + '股 @' + fx(price));
       event(s, agent, '✅ 成交 ' + tk + ' ' + (side === 'long' ? '做多' : '放空') + ' ' + qty + '股 @' + fx(price) + '｜停損 ' + stop +
-            '｜停利 ' + target + '｜風險 $' + Math.round(Math.abs(price - stop) * qty) + '\n　理由：' + p.reason);
-      return '成交 ' + tk + ' ' + sideZh(side) + ' ' + qty + '股 @' + fx(price) + '｜倉位ID ' + p.id;
+            '｜停利 ' + target + '｜風險 $' + Math.round(Math.abs(price - stop) * qty) + srcTag(src) + '\n　理由：' + p.reason);
+      return '成交 ' + tk + ' ' + sideZh(side) + ' ' + qty + '股 @' + fx(price) + srcTag(src) + '｜倉位ID ' + p.id;
     }
     if (act === 'note') {
       var txt = String(o.reason || o.text || '').trim().slice(0, 1500).replace(/(?:\s*[；;|｜]\s*|\s+)(觀察\s*[:：])/g, '\n$1').trim();
@@ -128,10 +130,10 @@ var Core = (function () {
       s.positions.forEach(function (x) { if (x.id === o.position_id && x.agent === agent) pos = x; });
       if (!pos) return reject(s, ctx, o, '找不到這個倉位ID（或不是你的倉位）');
       if (act === 'close') {
-        var px;
-        try { px = ctx.quote(pos.ticker).price; } catch (e) { return reject(s, ctx, o, pos.ticker + ' 報價失敗：' + e.message); }
-        var t = closePos(s, ctx, pos, px, '主動平倉：' + String(o.reason || '').slice(0, 200));
-        return '平倉 ' + pos.ticker + ' @' + fx(px) + '｜損益 ' + (t.pnl >= 0 ? '+' : '') + fx(t.pnl);
+        var px, psrc;
+        try { var q1 = ctx.quote(pos.ticker); px = q1.price; psrc = q1.source || ''; } catch (e) { return reject(s, ctx, o, pos.ticker + ' 報價失敗：' + e.message); }
+        var t = closePos(s, ctx, pos, px, '主動平倉：' + String(o.reason || '').slice(0, 200), psrc);
+        return '平倉 ' + pos.ticker + ' @' + fx(px) + srcTag(psrc) + '｜損益 ' + (t.pnl >= 0 ? '+' : '') + fx(t.pnl);
       }
       var ns = Number(o.stop), nt = Number(o.target);
       if (o.stop === '' || o.target === '' || !isFinite(ns) || !isFinite(nt)) return reject(s, ctx, o, 'modify 需要停損與停利');
@@ -159,7 +161,7 @@ var Core = (function () {
         else if (b.l <= p.target) hit = [Math.min(b.o, p.target), '停利'];
       }
     }
-    if (hit) { closePos(s, ctx, p, hit[0], hit[1]); return true; }
+    if (hit) { closePos(s, ctx, p, hit[0], hit[1] + ((q.bars || []).length ? '' : '（無 5 分 K，以現價判斷）'), q.source); return true; }
     p.last_check = ctx.nowTs;
     return false;
   }
@@ -280,12 +282,12 @@ var Core = (function () {
     if (!pos.length) L.push('- 空手');
     pos.forEach(function (p) {
       var px = prices[p.ticker] !== undefined ? prices[p.ticker] : p.entry;
-      L.push('- ' + p.ticker + ' ' + sideZh(p.side) + ' ' + p.qty + ' 股 @' + fx(p.entry) + '，現價 ' + fx(px) + '，停損 ' + p.stop + '／停利 ' + p.target + '｜倉位ID ' + p.id);
+      L.push('- ' + p.ticker + ' ' + sideZh(p.side) + ' ' + p.qty + ' 股 @' + fx(p.entry) + srcTag(p.price_source) + '，現價 ' + fx(px) + '，停損 ' + p.stop + '／停利 ' + p.target + '｜倉位ID ' + p.id);
     });
     L.push('', '## 最近平倉');
     var tr = s.trades.filter(function (t) { return t.agent === agent; }).slice(-5).reverse();
     if (!tr.length) L.push('- 無');
-    tr.forEach(function (t) { L.push('- ' + String(t.closed_at).slice(0, 16).replace('T', ' ') + '｜' + t.ticker + ' ' + sideZh(t.side) + '｜' + t.exit_reason + ' @' + fx(t.exit) + '｜損益 ' + fx(t.pnl)); });
+    tr.forEach(function (t) { L.push('- ' + String(t.closed_at).slice(0, 16).replace('T', ' ') + '｜' + t.ticker + ' ' + sideZh(t.side) + '｜' + t.exit_reason + ' @' + fx(t.exit) + srcTag(t.exit_source) + '｜損益 ' + fx(t.pnl)); });
     L.push('', '## 下單表最近處理結果');
     var pr = Object.keys(s.processed).map(function (k) { return s.processed[k]; }).filter(function (x) { return x.agent === agent; })
       .sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 10);

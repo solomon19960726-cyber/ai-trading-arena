@@ -1,9 +1,14 @@
 /**
  * 報價：Yahoo（UrlFetch，含盤前盤後 5 分 K）或 GOOGLEFINANCE（試算表公式，只有現價）。
- * 指令碼屬性 QUOTE_SOURCE：yahoo（預設）／googlefinance／auto（先 Yahoo，失敗改 GOOGLEFINANCE）。取捨見 apps_script/README.md。
+ * 茂選定：以 Yahoo 為主，抓不到或被擋時自動改用 GOOGLEFINANCE（QUOTE_SOURCE 預設 auto；也可設 yahoo／googlefinance 只用一種）。
+ * 每筆成交記下用的是哪個來源（帳本「持倉」price_source、「交易」exit_source），每輪的來源統計存在帳本「設定紀錄」quote_sources，網頁會顯示。
  */
 var Quotes = (function () {
   var memo = {};   // 同一次執行內的快取
+  var yahooBlocked = null;   // 這一輪 Yahoo 已經失敗過（錯誤訊息）：之後直接改用 GOOGLEFINANCE，不再每檔重試
+  var used = { yahoo: [], googlefinance: [] };
+
+  function src_() { return String(prop_('QUOTE_SOURCE', 'auto')).toLowerCase(); }
 
   function yahoo_(tk) {
     var url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(tk) + '?range=1d&interval=5m&includePrePost=true';
@@ -58,9 +63,9 @@ var Quotes = (function () {
   function get(tk) {
     tk = String(tk).toUpperCase();
     if (memo[tk]) return memo[tk];
-    var src = String(prop_('QUOTE_SOURCE', 'yahoo')).toLowerCase(), q = null, err = null;
-    if (src !== 'googlefinance') {
-      try { q = yahoo_(tk); } catch (e) { err = e; }
+    var src = src_(), q = null, err = null;
+    if (src === 'yahoo' || (src !== 'googlefinance' && !yahooBlocked)) {
+      try { q = yahoo_(tk); } catch (e) { err = e; yahooBlocked = String(e.message || e); }
     }
     if (!q && src !== 'yahoo') {
       q = googleBatch_([tk])[tk] || null;
@@ -68,16 +73,20 @@ var Quotes = (function () {
     }
     if (!q) throw err || new Error(tk + ' 報價失敗');
     memo[tk] = q;
+    if (used[q.source].indexOf(tk) < 0) used[q.source].push(tk);
     return q;
   }
 
   /** 先把一批代號抓好（GOOGLEFINANCE 模式一次寫公式比較快） */
   function prefetch(tickers) {
-    var src = String(prop_('QUOTE_SOURCE', 'yahoo')).toLowerCase();
+    var src = src_();
     var need = tickers.filter(function (t) { return !memo[t]; });
-    if (src === 'googlefinance' && need.length) {
+    if (need.length && (src === 'googlefinance' || (src === 'auto' && yahooBlocked))) {
       var got = googleBatch_(need);
-      Object.keys(got).forEach(function (k) { memo[k] = got[k]; });
+      Object.keys(got).forEach(function (k) {
+        memo[k] = got[k];
+        if (used.googlefinance.indexOf(k) < 0) used.googlefinance.push(k);
+      });
     }
   }
 
@@ -91,18 +100,26 @@ var Quotes = (function () {
   /** 今天是不是休市：Yahoo 看 SPY 今天有沒有成交，讀不到就看 CFG.HOLIDAYS */
   function isHoliday(et) {
     if (CFG.HOLIDAYS.indexOf(et.date) >= 0) return true;
-    if (et.min < 4 * 60 + 20 || String(prop_('QUOTE_SOURCE', 'yahoo')).toLowerCase() === 'googlefinance') return false;
+    if (et.min < 4 * 60 + 20 || src_() === 'googlefinance') return false;
     try {
-      var bars = yahoo_('SPY').bars;
+      var bars = get('SPY').bars;
+      if (!bars.length) return false;   // GOOGLEFINANCE 沒有 K 線，休市日只看 CFG.HOLIDAYS
       return !bars.some(function (b) { return Utilities.formatDate(new Date(b.t * 1000), 'America/New_York', 'yyyy-MM-dd') === et.date; });
     } catch (e) {
       return false;
     }
   }
 
-  function reset() { memo = {}; }
+  function reset() { memo = {}; yahooBlocked = null; used = { yahoo: [], googlefinance: [] }; }
 
-  return { reset: reset, get: get, prefetch: prefetch, prices: prices, isHoliday: isHoliday, _yahoo: yahoo_, _google: googleBatch_ };
+  /** 這一輪用了哪些來源（存帳本、網頁顯示） */
+  function summary() {
+    return { yahoo: used.yahoo.slice(), googlefinance: used.googlefinance.slice(), yahoo_error: yahooBlocked || '' };
+  }
+
+  function label(source) { return source === 'googlefinance' ? 'GOOGLEFINANCE' : source === 'yahoo' ? 'Yahoo' : ''; }
+
+  return { reset: reset, summary: summary, label: label, get: get, prefetch: prefetch, prices: prices, isHoliday: isHoliday, _yahoo: yahoo_, _google: googleBatch_ };
 })();
 
 /** 手動比較兩種報價來源（在編輯器選這個函式按「執行」，看執行紀錄） */

@@ -5,8 +5,8 @@
 var Ledger = (function () {
   var TABLES = {
     '帳戶': ['agent', 'name', 'cash'],
-    '持倉': ['id', 'agent', 'ticker', 'side', 'qty', 'entry', 'stop', 'stop0', 'target', 'reason', 'opened_at', 'last_check', 'modifications'],
-    '交易': ['id', 'agent', 'ticker', 'side', 'qty', 'entry', 'stop', 'stop0', 'target', 'reason', 'opened_at', 'exit', 'closed_at', 'exit_reason', 'pnl', 'r_multiple'],
+    '持倉': ['id', 'agent', 'ticker', 'side', 'qty', 'entry', 'stop', 'stop0', 'target', 'reason', 'opened_at', 'last_check', 'modifications', 'price_source'],
+    '交易': ['id', 'agent', 'ticker', 'side', 'qty', 'entry', 'stop', 'stop0', 'target', 'reason', 'opened_at', 'exit', 'closed_at', 'exit_reason', 'pnl', 'r_multiple', 'price_source', 'exit_source'],
     '退單': ['rejected_at', 'agent', 'action', 'ticker', 'position_id', 'why', 'raw'],
     '已處理': ['key', 'agent', 'row', 'at', 'result'],
     '每日淨值': ['date'].concat(CFG.AGENTS),

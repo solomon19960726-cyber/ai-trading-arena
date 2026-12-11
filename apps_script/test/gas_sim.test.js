@@ -139,7 +139,7 @@ check('盤中：開倉、決策紀錄、回寫 J 欄、推 Discord、帳戶頁',
   const nv = s.positions.find((p) => p.ticker === 'NVDA');
   assert.ok(nv && nv.agent === 'claude');
   assert.strictEqual(s.accounts.claude.cash, 7954.23);
-  assert.match(orders('claude').getRange(3, 10).getValue(), /成交 NVDA 多 10股 @200.00｜倉位ID/);
+  assert.match(orders('claude').getRange(3, 10).getValue(), /成交 NVDA 多 10股 @200.00（報價 Yahoo）｜倉位ID/);
   assert.strictEqual(orders('claude').getRange(2, 10).getValue(), '');   // 舊列不動
   assert.strictEqual(orders('spark').getRange(2, 10).getValue(), '已記錄決策');
   assert.match(orders('muse').getRange(2, 10).getValue(), /已調整 AVGO/);
@@ -161,6 +161,7 @@ check('再跑一次不會重撮；停損觸發', () => {
   assert.ok(!s.positions.some((p) => p.ticker === 'NVDA'));
   const t = s.trades.find((x) => x.ticker === 'NVDA');
   assert.deepStrictEqual([t.exit_reason, t.exit, t.pnl, t.r_multiple], ['停損', 190, -100, -1]);
+  assert.deepStrictEqual([t.price_source, t.exit_source], ['yahoo', 'yahoo']);
   assert.strictEqual(Object.values(s.processed).filter((p) => p.agent === 'claude').length, 2);
   assert.ok(discord.slice(before).some((d) => /🔴 平倉 NVDA/.test(d.embeds[0].description)));
 });
@@ -207,6 +208,10 @@ check('Yahoo 被擋：auto 模式改用 GOOGLEFINANCE；Discord 失敗留在佇�
   const s = J(L.load());
   const p = s.positions.find((x) => x.agent === 'spark' && x.ticker === 'NVDA');
   assert.ok(p && p.entry === 201, '用 GOOGLEFINANCE 的 201 成交');
+  assert.strictEqual(p.price_source, 'googlefinance');
+  assert.match(orders('spark').getRange(3, 10).getValue(), /@201.00（報價 GOOGLEFINANCE）/);
+  const qs = JSON.parse(s.meta.quote_sources);
+  assert.ok(qs.googlefinance.includes('NVDA') && /429/.test(qs.yahoo_error));
   assert.ok(s.events.length > 0, '推不出去的留在佇列');
   props.DISCORD_WEBHOOK = 'https://discord.test/hook';
   yahooDown = false;
@@ -222,8 +227,13 @@ check('網頁：JSON、帳戶頁、戰況都沒有茂／AGY／Codex', () => {
   const br = G.doGet({ parameter: { page: 'brief' } }).text;
   const html = G.doGet({ parameter: {} }).data;
   assert.doesNotMatch(st + br + html, /茂|AGY|Codex/);
+  assert.ok(j.quote_sources && Array.isArray(j.quote_sources.yahoo));
+  assert.ok(j.positions.some((p) => p.src === 'yahoo'));
+  assert.ok(j.trades.some((x) => x.src === 'googlefinance'));   // 假 GOOGLEFINANCE 每檔都回 201，那一輪 BIIB、AVGO 被判停損
+  assert.match(st, /（報價 (Yahoo|GOOGLEFINANCE)）/);
   assert.match(G.doGet({ parameter: { page: 'status', agent: 'agy' } }).text, /沒有這個隊伍/);
 });
 
 console.log(process.exitCode ? '有失敗' : `${step} 項全部通過`);
 if (process.env.DUMP) console.log(books.ledger1.getSheetByName('紀錄').cells.map((r) => r.join(' ')).join('\n'));
+if (process.env.DUMP2) console.log(JSON.stringify(J(G.Ledger.load()).positions.map((p) => [p.agent, p.ticker, p.entry, p.price_source])));
