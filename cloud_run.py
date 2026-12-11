@@ -12,7 +12,7 @@ import os, re, sys, json, time
 from datetime import datetime, timedelta
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
-import paper, dashboard, live_server, scan, mao
+import paper, dashboard, live_server, scan, mao, sheets
 
 DOCS = os.path.join(BASE, 'docs')
 
@@ -240,6 +240,7 @@ if __name__ == '__main__':
     step('Spark 帳本 CSV', live_server.sync_spark_ledger)   # 有設 SPARK_LEDGER_CSV_URL 才會讀
     step('同步 Muse／Spark', live_server.poll_discord)
     step('人工修正', lambda: live_server.apply_corrections(log=paper.log))   # data/ext_corrections.json，每筆只套用一次
+    step('Spark／Muse 帳戶修正', lambda: sheets.apply_start(log=paper.log))   # data/sheet_takeover.json，每份內容只套用一次
     step('茂對照組與顧問', lambda: mao.step(post=paper.post_discord, log=paper.log))   # 結算顧問建議、收盤淨值、收盤後推 Discord
     step('觀戰網頁', build_pages)
     if 'chart' in sys.argv:

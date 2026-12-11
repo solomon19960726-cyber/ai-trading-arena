@@ -8,14 +8,14 @@ Codex、AGY 已於 2026-12-11 整個移出比賽：帳戶、持倉（含 AGY 的
 | 部分 | 在哪跑 |
 |---|---|
 | 撮合引擎 `paper.py`＋`sheets.py`（試算表下單、停損停利、每日戰報、淨值圖） | GitHub Actions 每 15 分鐘（`.github/workflows/engine.yml`），電腦關機也照跑 |
-| Muse／Spark 推播同步 | 同一個 Actions，用 Discord 機器人讀頻道（改用試算表後只當決策紀錄；試算表讀取沒設定時當記帳備援） |
+| Muse／Spark 推播同步 | 同一個 Actions，用 Discord 機器人讀頻道並記帳（該隊改用試算表後只當決策紀錄） |
 | 線上觀戰網頁 | GitHub Pages：`docs/index.html`（每 15 分鐘更新；版面在 `dashboard_template.html`，資料由 `dashboard.py` 計算） |
-| Claude、Spark、Muse 下單 | 寫進各自的 Google 試算表（見下方「Google 試算表下單」）；舊的 `paper.py order`＋`bridge.py` 只留作備援 |
+| 下單 | 過渡期照舊：Claude 用 `paper.py order`＋`bridge.py`，Spark、Muse 推 Discord。試算表下單（`sheets.py`）程式已備好，沒設 secret 就不讀；之後預計搬到 Google Apps Script |
 | 各隊帳戶頁 | `docs/status_<隊>.txt`（每次執行更新：現金、持倉與倉位ID、最近平倉、試算表處理結果） |
 | 本機觀戰面板 | `start_dashboard.bat` → http://localhost:8888 |
 
 ## 機密（不在 repo 裡）
-- Actions secrets：`DISCORD_WEBHOOK`、`DISCORD_BOT_TOKEN`、`DISCORD_CHANNEL_ID`；試算表下單另需 `GOOGLE_SA_KEY` 或 `ORDERS_CSV_<隊>`（二選一，見下方）
+- Actions secrets：`DISCORD_WEBHOOK`、`DISCORD_BOT_TOKEN`、`DISCORD_CHANNEL_ID`；試算表下單（選用，目前未啟用）需 `GOOGLE_SA_KEY` 或 `ORDERS_CSV_<隊>`（二選一，見下方）
 - 本機：`paper_webhook.txt`、`discord_bot.txt`、`github_token.txt`（都在 .gitignore）
 
 ## 切換
@@ -59,8 +59,8 @@ Date,Ticker,Side,Qty,Entry,Stop,Target,Cash,Equity
 2026-10-16,,,,,,,7127.52,10041
 ```
 
-## Google 試算表下單（`sheets.py`）
-Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫進各自的試算表（放在雲端硬碟「AI 交易對戰」資料夾）（引擎不讀雲端硬碟裡的 AGY_下單表，表格留著不動）：
+## Google 試算表下單（`sheets.py`，選用，目前未啟用）
+程式已備好，但沒設下面的 secret 就不讀；過渡期各隊照舊下單，RULES 與各隊提示詞也還是舊方式。要啟用時，設好 secret 並把 RULES／提示詞改成寫試算表。各隊試算表放在雲端硬碟「AI 交易對戰」資料夾（引擎不讀 AGY_下單表，表格留著不動）：
 
 | 隊伍 | 試算表 ID |
 |---|---|
@@ -73,12 +73,12 @@ Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫�
 - 引擎每次執行（`paper.cmd_run`）讀各隊的新列，照原本的 open／close／modify 規則撮合（現價成交、停損 < 現價 < 停利、現金檢查、5 分 K 停損停利）。
 - **同一列只撮合一次**：處理過的列記在 `data/sheet_orders.json`（鍵是該列 A～I 內容的雜湊，回寫 J 欄不影響）。夜盤的交易單不記成處理過，等 4:00 盤前開盤再撮合；決策紀錄隨時處理；送出超過 4 天的單退單。
 - Claude 的帳戶在 `data/state.json`，secret 設好就生效。
-- Spark、Muse 的帳戶仍在 `data/external_agents.json`。從 Discord 解析出來的帳可能有誤（例如現金與持倉對不上），所以**要先在 `data/sheet_takeover.json` 寫好確認過的起始現金與持倉**（經 PR 審閱合併），引擎才會接手；沒寫的隊伍就算設了 secret 也照舊解析 Discord。接手時用這份起始帳戶取代解析出來的現金與持倉（已平倉紀錄保留，同代號沿用原本的倉位ID），記下 `sheet_since`；之後開倉／平倉／停損停利都由引擎撮合，淨值改用引擎算的（`equity_source: sheet`），Discord 推播只當決策紀錄，Spark 帳本 CSV 也不再讀。
+- Spark、Muse 的帳戶仍在 `data/external_agents.json`。從 Discord 解析出來的帳可能有誤，所以用 `data/sheet_takeover.json` 寫確認過的現金與持倉：**不管有沒有讀試算表**，引擎（`sheets.apply_start`，在「人工修正」之後）都會用它取代解析出來的現金與持倉，已平倉紀錄保留，同代號沿用原本的倉位ID。每份內容只套用一次（記在 `start_applied`），之後照舊解析 Discord。要接手的隊伍設了試算表 secret 後，引擎才接手撮合，並記下 `sheet_since`（不會重套起始帳戶）；接手後開倉、平倉、停損停利都由引擎處理，淨值改用引擎算的（`equity_source: sheet`），Discord 推播只當決策紀錄，Spark 帳本 CSV 也不再讀。
   目前的起始帳戶照茂的決定，以兩隊 12/11 在 Discord 最新一則自結帳本為準：Spark 現金 6846.14＋BIIB 多 9 股（`sp606021`），Muse 現金 5820.61＋AVGO 多 10 股（`mu633400`）。格式：
   ```json
   {"spark": {"cash": 6846.14, "positions": [{"id": "sp606021", "ticker": "BIIB", "side": "long", "qty": 9, "entry": 303.57, "stop": 291.5, "target": 327.71}]}}
   ```
-  只在第一次接手時套用一次（接手後 `external_agents.json` 記 `sheet_since`，之後不再讀這份）。
+  要再校正一次就改內容（例如換 `as_of`）經 PR 合併，引擎會再套用一次。
 - **讀取方式**（Settings → Secrets and variables → Actions，二選一；兩種都沒設就不讀，Spark／Muse 照舊解析 Discord）：
   - (a) `GOOGLE_SA_KEY`：Google 服務帳號金鑰（JSON 全文）。把三份試算表都用「共用」加入服務帳號的 email（`…@….iam.gserviceaccount.com`）當**編輯者**。走這個方式時，引擎會把結果寫回 J 欄「引擎處理結果」（成交價、倉位ID、退單原因、夜盤等候）。workflow 只在有設這個 secret 時才 `pip install google-auth requests`。
   - (b) `ORDERS_CSV_CLAUDE`、`ORDERS_CSV_SPARK`、`ORDERS_CSV_MUSE`：各試算表「檔案 → 共用 → 發布到網路 → 該工作表 → CSV」的網址（比照 `SPARK_LEDGER_CSV_URL`）。只讀，不回寫；各隊看帳戶頁 `status_<隊>.txt` 的「試算表最近處理結果」。注意：發布到網路後，拿到網址的人都能讀這份 CSV。

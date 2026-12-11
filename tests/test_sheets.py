@@ -113,6 +113,32 @@ class SheetOrders(unittest.TestCase):
                                                 'qty': 1, 'stop': 190, 'target': 220}))
         self.assertEqual(s['positions'], [])
 
+    def test_start_applied_without_sheets(self):
+        os.environ.pop('ORDERS_CSV_SPARK', None)   # 沒設讀取試算表
+        json.dump({'spark': {'cash': 9000.0, 'positions': [
+                      {'id': 'sp1', 'ticker': 'PLTR', 'side': 'long', 'qty': 16, 'entry': 140.0, 'stop': 130.0, 'target': 170.0},
+                      {'id': 'sp2', 'ticker': 'BIIB', 'side': 'long', 'qty': 9, 'entry': 303.57, 'stop': 291.5, 'target': 327.71}],
+                             'trades': [{'id': 'sp0', 'ticker': 'AVGO', 'pnl': 0.0}], 'equity_reported': 9555.14}}, open(SH.EXT_FILE, 'w'))
+        json.dump({'spark': {'as_of': '12/11 08:18', 'cash': 6846.14, 'positions': [
+                      {'id': 'sp2', 'ticker': 'BIIB', 'side': 'long', 'qty': 9, 'entry': 303.57, 'stop': 291.5, 'target': 327.71}]}},
+                  open(SH.TAKEOVER, 'w'))
+        self.assertEqual(SH.apply_start(log=lambda *a: None), ['spark'])
+        e = json.load(open(SH.EXT_FILE))['spark']
+        self.assertEqual((e['cash'], [p['id'] for p in e['positions']], len(e['trades'])), (6846.14, ['sp2'], 1))
+        self.assertFalse(SH.active('spark')); self.assertNotIn('sheet_since', e)
+        self.assertEqual(SH.apply_start(log=lambda *a: None), [])   # 同一份只套用一次
+        old = L.EXT_FILE
+        try:   # 之後照舊解析 Discord
+            L.EXT_FILE = SH.EXT_FILE
+            self.assertIn('開倉 AAPL', L.sync_message('spark', '【Spark】AAPL 成交 10股 @200 停損 190 停利 230'))
+        finally:
+            L.EXT_FILE = old
+        self.assertEqual(SH.apply_start(log=lambda *a: None), [])
+        os.environ['ORDERS_CSV_SPARK'] = 'https://example.invalid/csv'   # 之後改用試算表：不再重套起始帳戶
+        SH.run_external(True)
+        e = json.load(open(SH.EXT_FILE))['spark']
+        self.assertIn('AAPL', [p['ticker'] for p in e['positions']]); self.assertTrue(e['sheet_since'])
+
     def test_spark_external_account(self):
         json.dump({'spark': {'cash': 6846.14, 'positions': [{'id': 'sp1', 'ticker': 'PLTR', 'side': 'long', 'qty': 16,
                                                               'entry': 140.0, 'stop': 130.0, 'target': 170.0}],

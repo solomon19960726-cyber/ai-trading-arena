@@ -265,8 +265,12 @@ def external_view(agent, info, now_ts=None):
             'trades': [dict(t, agent=agent) for t in info.get('trades', [])], 'rejected': info.get('rejected', [])}
 
 
-def take_over(agent, info, start):
-    """第一次接手：用 data/sheet_takeover.json 確認過的起始現金與持倉取代 Discord 解析的帳（已平倉紀錄保留）"""
+def _start_key(start):
+    return start.get('as_of') or json.dumps(start, sort_keys=True, ensure_ascii=False)
+
+
+def reset_account(agent, info, start):
+    """用確認過的帳（現金＋持倉）取代 Discord 解析出來的帳；已平倉紀錄保留，同代號沿用原本的倉位ID"""
     old = {p['ticker']: p for p in info.get('positions', [])}
     if 'cash' in start:
         info['cash'] = round(float(start['cash']), 2)
@@ -280,6 +284,34 @@ def take_over(agent, info, start):
                 'side': p.get('side', 'long'), 'qty': int(p['qty']), 'entry': float(p['entry']), 'stop': float(p['stop']),
                 'stop0': float(p.get('stop0', o.get('stop0', p['stop']))), 'target': float(p['target']),
                 'reason': o.get('reason', '起始帳戶（sheet_takeover.json）'), 'opened_at': o.get('opened_at', now)})
+    info['start_applied'] = _start_key(start)
+
+
+def apply_start(log=None):
+    """合併後第一次執行就套用 data/sheet_takeover.json 修正 Spark／Muse 的帳（不管有沒有讀試算表）；每份內容只套用一次，之後照舊解析 Discord"""
+    log = log or paper.log
+    starts = _json(TAKEOVER)
+    if not starts or not os.path.exists(EXT_FILE):
+        return []
+    ext = json.load(open(EXT_FILE, encoding='utf-8'))
+    done = []
+    for a in EXTERNAL:
+        start, info = starts.get(a), ext.get(a)
+        if not start or info is None or info.get('start_applied') == _start_key(start) or info.get('sheet_since'):
+            continue
+        reset_account(a, info, start)
+        done.append(a)
+        log(f"[帳戶修正] {paper.NAMES[a]} 以確認過的帳為準（{start.get('as_of', '')}）：現金 {info.get('cash')}、"
+            f"持倉 {', '.join(p['ticker'] for p in info['positions']) or '無'}；之後照舊解析 Discord")
+    if done:
+        json.dump(ext, open(EXT_FILE, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+    return done
+
+
+def take_over(agent, info, start):
+    """改用試算表下單：起始帳戶已由 apply_start 套用過就不再重套（避免蓋掉之後 Discord 記到的交易）"""
+    if start and info.get('start_applied') != _start_key(start):
+        reset_account(agent, info, start)
     info['sheet_since'] = paper.et_now().isoformat(timespec='seconds')
     info['sheet_start'] = start
     paper.log(f"[試算表] {paper.NAMES[agent]} 改用試算表下單：起始現金 {info.get('cash')}、持倉 {len(info.get('positions', []))} 檔；"

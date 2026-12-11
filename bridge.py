@@ -11,7 +11,7 @@ from datetime import datetime
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PULL = ['data/state.json', 'data/engine.log', 'data/external_agents.json', 'data/equity_curve.json', 'data/daily_brief.md',
-        'data/scan.txt', 'data/themes.json', 'RULES.md', 'CLAUDE_INSTRUCTIONS.md']   # 規則與說明檔也同步，改規則不用再手動複製
+        'data/scan.txt', 'data/themes.json', 'RULES.md']   # 規則與說明檔也同步，改規則不用再手動複製
 
 
 def _cfg():
@@ -38,7 +38,7 @@ def _log(msg):
 def push_orders():
     sent = os.path.join(BASE, 'orders', 'sent')
     os.makedirs(sent, exist_ok=True)
-    for agent in ('claude',):   # Claude 改用 Google 試算表下單後，這裡只是舊方式的備援
+    for agent in ('claude',):   # Claude 的下單匣
         for fp in sorted(glob.glob(os.path.join(BASE, 'orders', 'inbox', agent, '*.json'))):
             name = os.path.basename(fp)
             try:
