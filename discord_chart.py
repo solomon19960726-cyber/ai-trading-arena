@@ -13,7 +13,7 @@ CURVE = os.path.join(DATA, 'equity_curve.json')
 STATE = os.path.join(DATA, 'state.json')
 EXT = os.path.join(DATA, 'external_agents.json')
 COLORS = {'claude': '#10b981', 'agy': '#38bdf8', 'codex': '#f59e0b', 'spark': '#a855f7', 'muse': '#ec4899'}
-NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'spark': 'Spark', 'muse': 'Muse'}
+NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex（已退賽）', 'spark': 'Spark', 'muse': 'Muse'}
 UA = {'User-Agent': 'DiscordBot (paper-trading, 1.0)', 'Content-Type': 'application/json'}
 
 
@@ -74,7 +74,7 @@ def post(webhook, date_label='', live=None):
     rank = sorted(((v, a) for a, v in eq.items() if v is not None), reverse=True)
     medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣']
     lines = [f"{medals[i]} **{NAMES[a]}** ${v:,.0f}（{(v / 10000 - 1) * 100:+.2f}%）" for i, (v, a) in enumerate(rank)]
-    note = '\n\n*Muse、Spark 為自行記帳，以它們最近一次在頻道回報的淨值為準。*'
+    note = '\n\n*沒改用試算表下單的 Muse／Spark 以它們最近一次在頻道回報的淨值為準。*'
     try:
         url = chart_url(f'模擬交易對戰 淨值曲線 {date_label}'.strip())
     except Exception:

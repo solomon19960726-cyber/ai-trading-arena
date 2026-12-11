@@ -221,6 +221,10 @@ def sync_message(agent, text, msg_time=None):
     if agent == 'spark' and _ledger_ok:   # Spark 的帳本 CSV 有讀到就以 CSV 為準，推播只當決策紀錄
         json.dump(ext, open(EXT_FILE, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
         return ['CSV 帳本優先，只記錄訊息']
+    import sheets
+    if sheets.active(agent):   # 改用試算表下單：開倉／平倉／淨值以引擎撮合為準，推播只當決策紀錄（沒設試算表時才照舊解析，當備援）
+        json.dump(ext, open(EXT_FILE, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+        return ['試算表下單，只記錄訊息']
     r = parse_message(text, known={p['ticker'] for p in info.get('positions', [])})
     for i, o in enumerate(r['opens']):
         tk = o['ticker']
@@ -365,7 +369,8 @@ def sync_spark_ledger():
     global _ledger_ok
     _ledger_ok = False
     url = os.environ.get('SPARK_LEDGER_CSV_URL', '').strip()
-    if not url:
+    import sheets
+    if not url or sheets.active('spark'):   # 改用試算表下單後由引擎記帳，不再讀自行記帳的 CSV
         return
     import urllib.request
     try:

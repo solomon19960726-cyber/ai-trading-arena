@@ -23,10 +23,11 @@ UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 AGENT_META = {
     'claude': {'name': 'Claude', 'org': 'Anthropic', 'style': '', 'color': '#10b981', 'engine': '本機撮合引擎'},
     'agy':    {'name': 'AGY',    'org': 'Antigravity', 'style': '', 'color': '#38bdf8', 'engine': '本機撮合引擎'},
-    'codex':  {'name': 'Codex',  'org': 'OpenAI',    'style': '', 'color': '#f59e0b', 'engine': '本機撮合引擎'},
+    'codex':  {'name': 'Codex',  'org': 'OpenAI',    'style': '', 'color': '#f59e0b', 'engine': '已退賽'},
     'spark':  {'name': 'Spark',  'org': 'Google Gemini', 'style': '', 'color': '#a855f7', 'engine': '雲端獨立推播'},
     'muse':   {'name': 'Muse',   'org': 'Meta',      'style': '', 'color': '#ec4899', 'engine': '雲端獨立推播'},
 }
+RETIRED = {'codex': '2026-12-11'}   # 已退賽：保留戰績與交易紀錄，名字後面標「（已退賽）」
 
 
 def et_now():
@@ -641,6 +642,14 @@ def drawdown_stats(curve, current):
     return {a: round(mdd[a], 2) for a in ids}, {a: (-cur[a] if cur[a] is not None else 0.0) for a in ids}, series
 
 
+def _sheet_active(ag_id):
+    try:
+        import sheets
+        return sheets.active(ag_id)
+    except Exception:
+        return False
+
+
 def build_state(fast=True):
     state = json.load(open(STATE_FILE, encoding='utf-8')) if os.path.exists(STATE_FILE) else {
         'accounts': {a: {'cash': START_CASH} for a in ('claude', 'agy', 'codex')},
@@ -744,7 +753,7 @@ def build_state(fast=True):
         eq_note = ''
         info = ext.get(ag_id, {})
         rep_eq = info.get('equity_reported')
-        if ag_id in ('spark', 'muse') and rep_eq is not None and float(rep_eq) >= 1000:
+        if ag_id in ('spark', 'muse') and info.get('equity_source') != 'sheet' and rep_eq is not None and float(rep_eq) >= 1000:
             # 以最新一則回報的淨值為準；只有「持倉都抓得到即時報價」時才用即時股價重算（帳本 CSV 的淨值一律優先）
             live_ok = pos_list and all(p['ticker'] in quotes for p in pos_list)
             if info.get('equity_source') == 'csv' or not live_ok:
@@ -764,11 +773,12 @@ def build_state(fast=True):
 
         agents_summary.append({
             'id': ag_id,
-            'name': meta['name'],
+            'name': meta['name'] + ('（已退賽）' if ag_id in RETIRED else ''),
+            'retired': RETIRED.get(ag_id),
             'org': meta['org'],
             'style': meta['style'],
             'color': meta['color'],
-            'engine': meta['engine'],
+            'engine': '試算表下單' if _sheet_active(ag_id) else meta['engine'],
             'cash': round(cash, 2),
             'cash_pct': round(cash / eq * 100.0, 1) if eq > 0 else 100.0,
             'equity': round(eq, 2),

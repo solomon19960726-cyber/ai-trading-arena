@@ -33,7 +33,8 @@ INBOX = os.path.join(BASE, 'orders', 'inbox')
 DONE = os.path.join(BASE, 'orders', 'done')
 WEBHOOK_FILES = [os.path.join(BASE, 'paper_webhook.txt'),
                  r'C:\Users\EVA\.gemini\antigravity\scratch\claude_migration\上車提醒_webhook.txt']
-AGENTS = ['claude', 'agy', 'codex']  # Muse、Spark 自己記帳、自己推 Discord，不經過本引擎
+AGENTS = ['claude', 'agy', 'codex']  # Muse、Spark 的帳戶在 data/external_agents.json（試算表下單時一樣由本引擎撮合，見 sheets.py）
+RETIRED = {'codex': '2026-12-11'}     # 已退賽：保留戰績與交易紀錄，不再接受新單
 NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'muse': 'Muse', 'spark': 'Spark'}
 START_CASH = 10000.0
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
@@ -193,14 +194,19 @@ def reject(s, o, why):
     o = dict(o); o['rejected_at'] = et_now().isoformat(); o['why'] = why
     s['rejected'].append(o)
     log(f"拒絕 {o.get('agent')} 的單：{why}")
-    if o.get('agent') in AGENTS:
+    if o.get('agent') in AGENTS or o.get('agent') in ('spark', 'muse'):
         event(o['agent'], f"⛔ 退單 {o.get('ticker', o.get('position_id', ''))}｜{why}")
+    return f'退單：{why}'
 
 
-def handle_order(s, o):
+def handle_order(s, o, allowed=None):
+    """處理一張單，回傳結果文字（成交／平倉／調整／已記錄／退單：原因）；allowed 預設是本引擎的 AGENTS（試算表下單的 Spark／Muse 另外傳）"""
     agent = o.get('agent')
-    if agent not in AGENTS:
-        return reject(s, o, 'agent 必須是 ' + ' / '.join(AGENTS))
+    allowed = allowed or AGENTS
+    if agent not in allowed:
+        return reject(s, o, 'agent 必須是 ' + ' / '.join(allowed))
+    if agent in RETIRED:
+        return reject(s, o, f'{NAMES.get(agent, agent)} 已於 {RETIRED[agent]} 退賽，不再接受新單')
     act = o.get('action')
     if act == 'open':
         tk = str(o.get('ticker', '')).upper().strip()
@@ -230,12 +236,14 @@ def handle_order(s, o):
         s['positions'].append(p)
         log(f"{agent} 開倉 {tk} {side} {qty}股 @{price:.2f} 停損 {stop} 停利 {target}｜{p['reason']}")
         event(agent, f"✅ 成交 {tk} {'做多' if side=='long' else '放空'} {qty}股 @{price:.2f}｜停損 {stop}｜停利 {target}｜風險 ${abs(price-stop)*qty:,.0f}\n　理由：{p['reason']}")
+        return f"成交 {tk} {'多' if side == 'long' else '空'} {qty}股 @{price:.2f}｜倉位ID {p['id']}"
     elif act == 'note':
         txt = str(o.get('text') or o.get('reason') or '').strip()[:1500]
         txt = re.sub(r'(?:\s*[；;|｜]\s*|\s+)(觀察\s*[:：])', r'\n\1', txt).strip()   # 「觀察：…」一律自成一行（命令列寫在同一行也一樣）
         if txt:
             event(agent, '📝 決策\n' + txt)
             log(f"{agent} 決策紀錄：{txt[:80]}")
+        return '已記錄決策' if txt else '退單：決策紀錄是空的'
     elif act == 'advice':   # 茂持股顧問建議：只存 data/advice/，完全不碰比賽帳戶
         import mao
         items = mao.normalize_items(o.get('items'))
@@ -249,7 +257,9 @@ def handle_order(s, o):
         if not p:
             return reject(s, o, '找不到這個 position_id（或不是你的倉位）')
         if act == 'close':
-            close_pos(s, p, chart(p['ticker'])['price'], '主動平倉：' + str(o.get('reason', ''))[:200])
+            px = chart(p['ticker'])['price']
+            close_pos(s, p, px, '主動平倉：' + str(o.get('reason', ''))[:200])
+            return f"平倉 {p['ticker']} @{px:.2f}｜損益 {s['trades'][-1]['pnl']:+.2f}"
         else:
             try:
                 p['stop'] = float(o['stop']); p['target'] = float(o['target'])
@@ -259,8 +269,10 @@ def handle_order(s, o):
                                                       'reason': str(o.get('reason', ''))[:200]})
             log(f"{agent} 調整 {p['ticker']} 停損 {p['stop']} 停利 {p['target']}")
             event(agent, f"🔧 調整 {p['ticker']}｜停損 {p['stop']}｜停利 {p['target']}｜{str(o.get('reason', ''))[:200]}")
+            return f"已調整 {p['ticker']}｜停損 {p['stop']}｜停利 {p['target']}"
     else:
-        reject(s, o, 'action 只能是 open / close / modify / note / advice')
+        return reject(s, o, 'action 只能是 open / close / modify / note / advice')
+    return '已處理'
 
 
 def check_exits(s):
@@ -402,30 +414,6 @@ def ensure_dashboard():
             log(f'觀戰面板啟動失敗：{e}')
 
 
-def ensure_codex_once_per_boot():
-    """每次開機後第一次撮合時，若 Codex（ChatGPT 桌面版）沒開就幫忙打開，讓它的排程能跑；同一次開機只開一次，你自己關掉就不再打擾"""
-    if os.name != 'nt':
-        return
-    import ctypes, subprocess
-    try:
-        boot = int(time.time() - ctypes.windll.kernel32.GetTickCount64() / 1000) // 300   # 開機時間（5 分鐘精度）
-        fp = os.path.join(DATA, 'boot_launch.json')
-        try:
-            if json.load(open(fp, encoding='utf-8')).get('boot') == boot:
-                return
-        except Exception:
-            pass
-        json.dump({'boot': boot}, open(fp, 'w', encoding='utf-8'))
-        out = subprocess.run(['tasklist', '/NH'], capture_output=True, text=True,
-                             creationflags=0x08000000).stdout
-        if 'chatgpt.exe' in out.lower() or 'codex.exe' in out.lower():
-            return
-        subprocess.Popen(['explorer.exe', r'shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App'], creationflags=0x08000000)
-        log('開機後自動打開 Codex')
-    except Exception as e:
-        log(f'自動打開 Codex 失敗：{e}')
-
-
 COLORS = {'claude': 0x10b981, 'agy': 0x38bdf8, 'codex': 0xf59e0b, 'spark': 0xa855f7, 'muse': 0xec4899, 'arena': 0x6366f1}
 ICONS = {'claude': '🟢', 'agy': '🔵', 'codex': '🟠', 'spark': '🟣', 'muse': '🩷', 'arena': '📅'}
 NAMES.setdefault('arena', '模擬交易戰報')   # 五位合併的卡片（每週戰報），不是參賽者
@@ -515,9 +503,15 @@ def cmd_run():
                     json.dump(keep, f, ensure_ascii=False, indent=2)
         else:
             shutil.move(fp, os.path.join(DONE, n.strftime('%Y%m%d_%H%M_') + os.path.basename(fp)))
+    import sheets   # Google 試算表下單（Claude、AGY 撮合到 state.json；Spark、Muse 撮合到 external_agents.json）
+    sheets.run_engine_agents(s, is_open)
     if is_open:
         check_exits(s)
     save(s)
+    try:
+        sheets.run_external(is_open)
+    except Exception as e:
+        log(f'[試算表] Spark／Muse 撮合失敗：{e}')
     flush_events()
     # 盤後結束（20:05 ET 起）一天一次：記錄淨值、推戰報
     today = n.date().isoformat()
@@ -536,7 +530,7 @@ def cmd_run():
                     pass
             s['equity_history'].append({'date': today, 'equity': {a: round(equity(s, a, prices), 2) for a in AGENTS}})
             flush_events()
-            for a in AGENTS:
+            for a in [a for a in AGENTS if a not in RETIRED]:   # 已退賽的不再推每日戰報（淨值照記）
                 text = report_text(s, a)
                 print(text + '\n')
                 post_discord(text, NAMES[a], agent=a, title='每日戰報')
@@ -580,6 +574,8 @@ def cmd_order(argv):
         print('action 只能是 open / close / modify / note'); sys.exit(1)
     if agent not in AGENTS:
         print('agent 只能是 ' + ' / '.join(AGENTS)); sys.exit(1)
+    if agent in RETIRED:
+        print(f'{NAMES[agent]} 已於 {RETIRED[agent]} 退賽，不再接受新單'); sys.exit(1)
     box = os.path.join(INBOX, agent)
     os.makedirs(box, exist_ok=True)
     fp = os.path.join(box, f"{et_now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.json")
@@ -594,6 +590,8 @@ def cmd_advise(argv):
     agent, raw = argv[0].lower(), ' '.join(argv[1:]).strip()
     if agent not in AGENTS:
         print('agent 只能是 ' + ' / '.join(AGENTS)); sys.exit(1)
+    if agent in RETIRED:
+        print(f'{NAMES[agent]} 已於 {RETIRED[agent]} 退賽，不再接受新單'); sys.exit(1)
     if raw and os.path.isfile(raw):
         raw = open(raw, encoding='utf-8').read().strip()
     items = mao.normalize_items(json.loads(raw)) if raw[:1] in '{[' else mao.parse_advice_text(raw)
@@ -638,7 +636,6 @@ if __name__ == '__main__':
             else:
                 cmd_run()
             ensure_dashboard()
-            ensure_codex_once_per_boot()
         elif a[0] == 'status':
             cmd_status(a[1] if len(a) > 1 else None)
         elif a[0] == 'report':
