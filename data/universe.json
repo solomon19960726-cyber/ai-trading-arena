@@ -1,5 +1,5 @@
 {
- "date": "2026-12-02",
+ "date": "2026-12-10",
  "tickers": [
   "A",
   "AAPL",
@@ -15,7 +15,6 @@
   "ADSK",
   "AEE",
   "AEP",
-  "AES",
   "AFL",
   "AIG",
   "AIZ",
@@ -403,6 +402,7 @@
   "RF",
   "RJF",
   "RKLB",
+  "RKT",
   "RL",
   "RMD",
   "ROK",
@@ -421,6 +421,7 @@
   "SKYD",
   "SLB",
   "SMCI",
+  "SN",
   "SNA",
   "SNDK",
   "SNPS",
@@ -444,7 +445,6 @@
   "T",
   "TDG",
   "TDY",
-  "TECH",
   "TEL",
   "TER",
   "TFC",
