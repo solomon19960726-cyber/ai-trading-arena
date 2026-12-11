@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --fg: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --up: #059669; --down: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1120; --card: #111827; --fg: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --up: #34d399; --down: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card .name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .eq { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .chart { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .tbl { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.why { white-space: normal; min-width: 180px; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  .empty { padding: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI 美股模擬交易對戰</h1>
+  <div class="meta">Claude · Spark · Muse｜各 US$10,000｜更新 <span id="upd"></span>（美東）</div>
+  <div class="meta" id="qsrc"></div>
+  <div class="cards" id="cards"></div>
+
+  <h2>淨值曲線</h2>
+  <div class="chart"><svg id="curve" viewBox="0 0 800 260" role="img" aria-label="淨值曲線"></svg><div class="legend" id="legend"></div></div>
+
+  <h2>目前持倉</h2>
+  <div class="tbl" id="pos"></div>
+
+  <h2>最近平倉</h2>
+  <div class="tbl" id="trades"></div>
+</main>
+<script>
+  var D = <?!= dataJson ?>;
+  var COLOR = {}, NAME = {};
+  D.agents.forEach(function (a) { COLOR[a.id] = a.color; NAME[a.id] = a.name; });
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function money(v) { return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(v) { return (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%'; }
+  function tone(v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; }
+  function side(s) { return s === 'long' ? '多' : '空'; }
+
+  function srcName(s) { return s === 'googlefinance' ? 'GOOGLEFINANCE' : s === 'yahoo' ? 'Yahoo' : '—'; }
+  (function () {
+    var q = D.quote_sources || {}, y = (q.yahoo || []).length, g = (q.googlefinance || []).length;
+    document.getElementById('qsrc').textContent = (y || g) ? '最近一輪報價來源：Yahoo ' + y + ' 檔' + (g ? '、GOOGLEFINANCE ' + g + ' 檔（' + q.googlefinance.join('、') + '；Yahoo 抓不到時的備援，延遲最多 20 分鐘）' : '') : '';
+  })();
+  document.getElementById('upd').textContent = String(D.updated).slice(0, 16).replace('T', ' ') || '—';
+  document.getElementById('cards').innerHTML = D.agents.map(function (a, i) {
+    return '<div class="card"><div class="name"><span class="dot" style="background:' + a.color + '"></span>' + (i + 1) + '. ' + esc(a.name) + '</div>' +
+      '<div class="eq">' + money(a.equity) + '</div><div class="' + tone(a.ret) + '">' + pct(a.ret) + '</div>' +
+      '<div class="small">現金 ' + money(a.cash) + '｜平倉 ' + a.n + ' 筆｜勝率 ' + (a.win == null ? '—' : a.win + '%') +
+      '｜平均 R ' + (a.avg_r == null ? '—' : a.avg_r) + '｜最大回撤 ' + a.mdd + '%</div></div>';
+  }).join('');
+
+  (function drawCurve() {
+    var pts = D.curve.length >= 2 ? D.curve : D.daily.map(function (d) { var o = { t: d.date }; D.agents.forEach(function (a) { o[a.id] = d[a.id]; }); return o; });
+    var svg = document.getElementById('curve');
+    if (pts.length < 2) { svg.outerHTML = '<div class="empty">資料還不夠畫曲線（盤中每 30 分鐘記一筆）。</div>'; return; }
+    var W = 800, H = 260, L = 56, R = 10, T = 10, B = 26, vals = [];
+    pts.forEach(function (p) { D.agents.forEach(function (a) { var v = Number(p[a.id]); if (v) vals.push(v); }); });
+    var lo = Math.min.apply(null, vals.concat([10000])), hi = Math.max.apply(null, vals.concat([10000]));
+    var pad = Math.max(20, (hi - lo) * 0.08); lo -= pad; hi += pad;
+    var x = function (i) { return L + (W - L - R) * i / (pts.length - 1); };
+    var y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    var css = getComputedStyle(document.documentElement), line = css.getPropertyValue('--line'), muted = css.getPropertyValue('--muted');
+    var out = '';
+    for (var k = 0; k <= 4; k++) {
+      var v = lo + (hi - lo) * k / 4;
+      out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + line + '"/>' +
+             '<text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="' + muted + '">' + Math.round(v).toLocaleString() + '</text>';
+    }
+    out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(10000) + '" y2="' + y(10000) + '" stroke="' + muted + '" stroke-dasharray="4 4"/>';
+    [0, pts.length - 1].forEach(function (i) {
+      out += '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" text-anchor="' + (i ? 'end' : 'start') + '" fill="' + muted + '">' + esc(String(pts[i].t).slice(5, 16)) + '</text>';
+    });
+    D.agents.forEach(function (a) {
+      var d = '', pen = 'M';
+      pts.forEach(function (p, i) { var v = Number(p[a.id]); if (v) { d += pen + x(i).toFixed(1) + ',' + y(v).toFixed(1) + ' '; pen = 'L'; } else pen = 'M'; });
+      out += '<path d="' + d + '" fill="none" stroke="' + a.color + '" stroke-width="2"/>';
+    });
+    svg.innerHTML = out;
+    document.getElementById('legend').innerHTML = D.agents.map(function (a) { return '<span><span class="dot" style="background:' + a.color + '"></span> ' + esc(a.name) + '</span>'; }).join('');
+  })();
+
+  document.getElementById('pos').innerHTML = D.positions.length ? '<table><tr><th>隊伍</th><th>代號</th><th>方向</th><th class="num">股數</th><th class="num">進場</th><th class="num">現價</th><th class="num">停損</th><th class="num">停利</th><th class="num">未實現</th><th>成交報價</th><th>理由</th></tr>' +
+    D.positions.map(function (p) {
+      return '<tr><td>' + esc(NAME[p.agent] || p.agent) + '</td><td>' + esc(p.ticker) + '</td><td>' + side(p.side) + '</td><td class="num">' + p.qty + '</td><td class="num">' + Number(p.entry).toFixed(2) +
+        '</td><td class="num">' + Number(p.price).toFixed(2) + '</td><td class="num">' + p.stop + '</td><td class="num">' + p.target + '</td><td class="num ' + tone(p.pnl) + '">' + Number(p.pnl).toFixed(2) + '</td><td>' + srcName(p.src) + '</td><td class="why">' + esc(p.reason) + '</td></tr>';
+    }).join('') + '</table>' : '<div class="empty">目前大家都空手。</div>';
+
+  document.getElementById('trades').innerHTML = D.trades.length ? '<table><tr><th>平倉時間</th><th>隊伍</th><th>代號</th><th>方向</th><th class="num">進場</th><th class="num">出場</th><th class="num">損益</th><th class="num">R</th><th>出場報價</th><th>原因</th></tr>' +
+    D.trades.map(function (t) {
+      return '<tr><td>' + esc(String(t.closed_at).slice(5, 16).replace('T', ' ')) + '</td><td>' + esc(NAME[t.agent] || t.agent) + '</td><td>' + esc(t.ticker) + '</td><td>' + side(t.side) + '</td><td class="num">' + Number(t.entry).toFixed(2) +
+        '</td><td class="num">' + Number(t.exit).toFixed(2) + '</td><td class="num ' + tone(t.pnl) + '">' + Number(t.pnl).toFixed(2) + '</td><td class="num">' + (t.r == null || t.r === '' ? '—' : t.r) + '</td><td>' + srcName(t.src) + '</td><td class="why">' + esc(t.why) + '</td></tr>';
+    }).join('') + '</table>' : '<div class="empty">還沒有平倉紀錄。</div>';
+</script>
+</body>
+</html>
