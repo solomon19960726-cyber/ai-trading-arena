@@ -3,12 +3,12 @@
 GitHub Actions 每 15 分鐘跑一次（電腦關機也照跑）：
 1. paper.py 撮合：下單匣、Google 試算表下單（sheets.py）、停損停利、每日戰報＋淨值曲線圖（推 Discord）
 2. 讀 Discord #模擬交易對戰 的【Muse】【Spark】推播，更新 data/external_agents.json
-3. 盤中每 30 分鐘記一筆五位淨值（data/equity_curve.json）
+3. 盤中每 30 分鐘記一筆各隊淨值（data/equity_curve.json）
 4. 產生線上觀戰網頁 docs/index.html ＋ docs/state.json（GitHub Pages）
 5. 每週五美東 20:05 後第一次執行：推每週戰報到 Discord（data/weekly_report_date.txt 防重複）
 6. 每天美東 20:05 後一次：市場掃描（scan.py → docs/scan.txt），重點併進每日戰況
 """
-import os, sys, json, time
+import os, re, sys, json, time
 from datetime import datetime, timedelta
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
@@ -57,10 +57,14 @@ def build_brief(st, force=False):
     except Exception:
         done = ''
     after_close = n.weekday() < 5 and n.hour * 60 + n.minute >= 20 * 60 + 5
+    try:   # 舊戰況還列著已移出比賽的 AGY／Codex 就立刻重寫一次
+        force = force or bool(re.search(r'^\d+\. (AGY|Codex)：', open(os.path.join(DOCS, 'brief.txt'), encoding='utf-8').read(), re.M))
+    except Exception:
+        pass
     if not force and (done == today or not after_close) and os.path.exists(os.path.join(DOCS, 'brief.txt')):
         return
     ags = sorted(st['agents'], key=lambda a: a.get('equity') or 0, reverse=True)
-    L = [f"# 五大 AI 模擬交易對戰｜每日戰況（{n.strftime('%Y-%m-%d %H:%M')} 美東）", '',
+    L = [f"# AI 模擬交易對戰｜每日戰況（{n.strftime('%Y-%m-%d %H:%M')} 美東）", '',
          '每天收盤後更新一次。跟別人買到同一檔沒關係，理由寫自己分析看到的訊號就好。', '', '## 名次']
     for i, a in enumerate(ags, 1):
         L.append(f"{i}. {a['name']}：淨值 ${a.get('equity', 0):,.2f}（{a.get('ret_pct', 0):+.2f}%）｜"
@@ -208,7 +212,7 @@ def weekly_report(st):
 
 
 def dashboard_name(a):
-    return {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'muse': 'Muse', 'spark': 'Spark'}.get(a, a or '?')
+    return {'claude': 'Claude', 'muse': 'Muse', 'spark': 'Spark'}.get(a, a or '?')
 
 
 def build_pages():

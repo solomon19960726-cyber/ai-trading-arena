@@ -11,7 +11,7 @@
     --bg: #f4f4f1; --card: #ffffff; --card-2: #f7f7f5; --line: #e4e3de; --line-2: #d3d2cc;
     --text: #141413; --text-2: #55544f; --text-3: #8a8983;
     --up: #0f8a5f; --down: #c8344a; --warn: #b45309; --accent: #3b4fd8;
-    --c-claude: #059669; --c-agy: #0284c7; --c-codex: #d97706; --c-spark: #9333ea; --c-muse: #db2777; --c-mao: #475569;
+    --c-claude: #059669; --c-spark: #9333ea; --c-muse: #db2777; --c-mao: #475569;
     --shadow: 0 1px 2px rgba(20,20,19,.05), 0 4px 16px rgba(20,20,19,.04);
     --radius: 14px;
   }
@@ -21,7 +21,7 @@
       --bg: #111112; --card: #1a1a19; --card-2: #222220; --line: #2c2c2a; --line-2: #3a3a37;
       --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
       --up: #34c48b; --down: #f0687b; --warn: #f2a33a; --accent: #8b97ff;
-      --c-claude: #059669; --c-agy: #0891d1; --c-codex: #d97706; --c-spark: #a855f7; --c-muse: #ec4899; --c-mao: #cbd5e1;
+      --c-claude: #059669; --c-spark: #a855f7; --c-muse: #ec4899; --c-mao: #cbd5e1;
       --shadow: none;
     }
   }
@@ -30,7 +30,7 @@
     --bg: #111112; --card: #1a1a19; --card-2: #222220; --line: #2c2c2a; --line-2: #3a3a37;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
     --up: #34c48b; --down: #f0687b; --warn: #f2a33a; --accent: #8b97ff;
-    --c-claude: #059669; --c-agy: #0891d1; --c-codex: #d97706; --c-spark: #a855f7; --c-muse: #ec4899; --c-mao: #cbd5e1;
+    --c-claude: #059669; --c-spark: #a855f7; --c-muse: #ec4899; --c-mao: #cbd5e1;
     --shadow: none;
   }
 
@@ -40,7 +40,7 @@
     --bg: #040a18; --card: #081430; --card-2: #0b1b3c; --line: rgba(56, 189, 248, .20); --line-2: rgba(56, 189, 248, .40);
     --text: #e8f6ff; --text-2: #a4c6e8; --text-3: #6a8cb4;
     --up: #2ee6b6; --down: #ff6b86; --warn: #fbbf24; --accent: #22d3ee;
-    --c-claude: #10b981; --c-agy: #38bdf8; --c-codex: #f59e0b; --c-spark: #a78bfa; --c-muse: #f472b6; --c-mao: #e2e8f0;
+    --c-claude: #10b981; --c-spark: #a78bfa; --c-muse: #f472b6; --c-mao: #e2e8f0;
     --glow: 0 0 0 1px rgba(34, 211, 238, .06), 0 0 22px rgba(34, 211, 238, .07), inset 0 1px 0 rgba(125, 211, 252, .08);
     --shadow: var(--glow);
   }
@@ -354,8 +354,8 @@
     <div class="brand">
       <div class="logo" aria-hidden="true">⚔️</div>
       <div style="min-width:0">
-        <h1>五大 AI 美股模擬交易對戰</h1>
-        <div class="meta">Claude · AGY · Codex · Spark · Muse｜各 US$10,000｜更新 <span class="num" id="upd-et"></span>（<span class="num" id="upd-tp"></span>）</div>
+        <h1>AI 美股模擬交易對戰</h1>
+        <div class="meta">Claude · Spark · Muse｜各 US$10,000｜更新 <span class="num" id="upd-et"></span>（<span class="num" id="upd-tp"></span>）</div>
       </div>
     </div>
     <div class="controls">
@@ -438,7 +438,7 @@
     <div class="grid2">
       <div class="card">
         <h2 data-en="RETURNS">總報酬比較</h2>
-        <p class="desc">以起始資金 US$10,000 為基準，中線為 0%；茂（斜線）是 FT 對照組，從 10/20 收盤起算，起算日比五位晚。</p>
+        <p class="desc">以起始資金 US$10,000 為基準，中線為 0%；茂（斜線）是 FT 對照組，從 10/20 收盤起算，起算日比 AI 晚。</p>
         <div class="bars" id="ret-bars"></div>
       </div>
       <div class="card">
@@ -535,11 +535,11 @@
     <div class="kpis" id="mao-kpis"></div>
     <div class="card">
       <h2 data-en="ADVISOR R:R">顧問 R:R 排行榜</h2>
-      <p class="desc">五位 AI 幫茂的 FT 持股設停損停利，看誰的判斷最準；依平均 R 排序（已結算未滿 3 筆排在後面）。</p>
+      <p class="desc">各隊 AI 幫茂的 FT 持股設停損停利，看誰的判斷最準；依平均 R 排序（已結算未滿 3 筆排在後面）。</p>
       <div class="tbl-wrap"><table class="rt" id="mao-lb"></table></div>
     </div>
     <div class="card">
-      <h2 data-en="BENCHMARK">茂 vs 五位 AI：每日收盤淨值</h2>
+      <h2 data-en="BENCHMARK">茂 vs 各隊 AI：每日收盤淨值</h2>
       <p class="desc" id="mao-chart-desc">茂只拿 FT 部位參加，起始換算成 US$10,000，從 10/20 美東收盤起算；報酬用每日報酬連乘（時間加權），入金出金不影響。</p>
       <div class="chart" id="mao-chart"></div>
       <div class="legend" id="mao-legend"></div>
@@ -550,7 +550,7 @@
       <div class="tbl-wrap"><table class="rt" id="mao-hold"></table></div>
     </div>
     <div class="card">
-      <h2 data-en="ADVISOR LEVELS">每檔五位顧問的最新停損停利</h2>
+      <h2 data-en="ADVISOR LEVELS">每檔各隊顧問的最新停損停利</h2>
       <p class="desc">顧問每天美東 8:50、13:50、17:50 各給一次；滑過看理由與時間。灰字＝已結算或不計分。</p>
       <div class="tbl-wrap"><table class="rt" id="mao-adv"></table></div>
       <div class="gloss">
@@ -645,8 +645,8 @@
 
 <script>
 const STATE = __DATA__;
-const IDS = ['claude', 'agy', 'codex', 'spark', 'muse'];
-const NAME = { claude: 'Claude', agy: 'AGY', codex: 'Codex', spark: 'Spark', muse: 'Muse', mao: '茂（FT）' };
+const IDS = ['claude', 'spark', 'muse'];
+const NAME = { claude: 'Claude', spark: 'Spark', muse: 'Muse', mao: '茂（FT）' };
 const col = id => `var(--c-${id})`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -793,7 +793,7 @@ function lineChart(boxId, pts, opts) {
 
 function renderEquity() {
   const pts = STATE.equity_curve || [];
-  lineChart('eq-chart', pts, { label: '五位 AI 淨值曲線', val: (p, id) => p.equity[id], base: 10000, minPad: 20,
+  lineChart('eq-chart', pts, { label: '各隊 AI 淨值曲線', val: (p, id) => p.equity[id], base: 10000, minPad: 20,
     fmt: v => '$' + Math.round(v).toLocaleString('en-US'), tipFmt: v => money(v), empty: '資料累積中（盤中每 30 分鐘記一筆）' });
   $('eq-legend').innerHTML = STATE.agents.map(a => `<span>${sw(a.id)}${esc(a.name)}</span>`).join('');
 }
@@ -887,7 +887,7 @@ function renderMetrics() {
 }
 
 function renderDrawdown() {
-  lineChart('dd-chart', STATE.drawdown_curve || [], { label: '五位 AI 回撤曲線', val: (p, id) => p.dd[id], top0: true, minPad: 0.5, h: 220,
+  lineChart('dd-chart', STATE.drawdown_curve || [], { label: '各隊 AI 回撤曲線', val: (p, id) => p.dd[id], top0: true, minPad: 0.5, h: 220,
     fmt: v => v.toFixed(1) + '%', tipFmt: v => v.toFixed(2) + '%', empty: '資料累積中' });
   $('dd-legend').innerHTML = STATE.agents.map(a => `<span>${sw(a.id)}${esc(a.name)} 最大 ${ddTxt(a.max_dd_pct || 0)}</span>`).join('');
 }
@@ -1072,7 +1072,7 @@ function renderScan() {
 
 /* ---------- 茂（FT 對照組＋顧問 R:R） ---------- */
 function maoDaily() {
-  // 五位：每天最後一筆淨值；茂：每日收盤淨值
+  // 各隊 AI：每天最後一筆淨值；茂：每日收盤淨值
   const by = {};
   (STATE.equity_curve || []).forEach(p => { const d = String(p.t).slice(0, 5); by[d] = Object.assign(by[d] || {}, p.equity); });
   const M = STATE.mao || {};
@@ -1082,7 +1082,7 @@ function maoDaily() {
 function renderMaoChart() {
   const pts = maoDaily();
   const ids = ['mao', ...STATE.agents.map(a => a.id)];
-  lineChart('mao-chart', pts, { label: '茂與五位 AI 每日淨值', ids, val: (p, id) => p.equity[id], base: 10000, minPad: 20,
+  lineChart('mao-chart', pts, { label: '茂與各隊 AI 每日淨值', ids, val: (p, id) => p.equity[id], base: 10000, minPad: 20,
     fmt: v => '$' + Math.round(v).toLocaleString('en-US'), tipFmt: v => money(v), empty: '資料累積中' });
   $('mao-legend').innerHTML = ids.map(id => `<span>${sw(id)}${esc(NAME[id] || id)}</span>`).join('');
 }
@@ -1097,11 +1097,11 @@ function renderMao() {
     k('茂（FT 對照組）淨值', M.nav != null ? `<span class="num">${money(M.nav)}</span><small class="num ${tone(M.ret_pct)}">${pct(M.ret_pct)}</small>` : '<span class="muted">尚未起算</span>',
       M.nav != null ? `自 ${start} 收盤起算（US$10,000）` : `從 ${start} 美東收盤起算`),
     k('持股', `<span class="num">${(M.holdings || []).length} 檔</span>`, `FT 持股更新：${esc(M.updated || '—')}`),
-    k('五位 AI 第一名', `<span>${sw(best.id)}${esc(best.name)}</span><small class="num ${tone(best.ret_pct)}">${pct(best.ret_pct)}</small>`, `淨值 <span class="num">${money(best.equity)}</span>（自各自加入起算）`),
+    k('AI 第一名', `<span>${sw(best.id)}${esc(best.name)}</span><small class="num ${tone(best.ret_pct)}">${pct(best.ret_pct)}</small>`, `淨值 <span class="num">${money(best.equity)}</span>（自各自加入起算）`),
     k('顧問 R:R 第一名', top ? `<span>${sw(top.agent)}${esc(top.name)}</span><small class="num ${tone(top.avg_r)}">${top.avg_r >= 0 ? '+' : ''}${top.avg_r}R</small>` : '<span class="muted">尚無結算</span>',
       top ? `命中率 ${top.hit_rate ?? '—'}%｜已結算 ${top.settled} 筆` : '建議結算後才會排名'),
   ].join('');
-  $('mao-chart-desc').textContent = `茂只拿 FT 部位參加，起始換算成 US$10,000，從 ${start} 美東收盤起算；報酬用每日報酬連乘（時間加權），入金出金不影響。五位 AI 的線是各自每天最後一筆淨值。`;
+  $('mao-chart-desc').textContent = `茂只拿 FT 部位參加，起始換算成 US$10,000，從 ${start} 美東收盤起算；報酬用每日報酬連乘（時間加權），入金出金不影響。各隊 AI 的線是各自每天最後一筆淨值。`;
   $('mao-hold-desc').textContent = `以 US$10,000 依 FT 市值比例分配${M.nav != null ? `，目前淨值 ${money(M.nav)}` : '（' + start + ' 收盤起算）'}。FT 持股更新：${M.updated || '—'}`;
   const tot = (M.holdings || []).reduce((x, h) => x + (h.alloc || 0), 0);
   $('mao-hold').innerHTML = (M.holdings || []).length ? `<thead><tr><th class="l">代號</th><th>比例</th><th>配置金額</th><th>現價</th><th>今日</th><th>FT 成本報酬</th></tr></thead><tbody>` +
@@ -1134,11 +1134,11 @@ function renderMao() {
         <span class="muted num">${r.rr != null ? r.rr + 'R' : '不計分'}</span></td>`;
     }).join('') + '</tr>').join('') + '</tbody>' : '<tbody><tr><td class="empty" style="text-align:center">還沒有顧問建議</td></tr></tbody>';
 }
-const ADV_IDS = ['claude', 'agy', 'codex', 'spark', 'muse'];
+const ADV_IDS = ['claude', 'spark', 'muse'];
 
 /* ---------- 城市經營（遊戲化回放） ---------- */
 const City = (() => {
-  const CIDS = ['claude', 'agy', 'codex', 'spark', 'muse', 'mao'];
+  const CIDS = ['claude', 'spark', 'muse', 'mao'];
   const GROUP_COLOR = {
     'MEGA7': '#0ea5e9', '半導體': '#6366f1', 'CPU': '#8b5cf6', '記憶體': '#a855f7', '光通訊': '#06b6d4', '算力': '#3b82f6',
     'AI軟體': '#14b8a6', '電力': '#f59e0b', '大盤指數': '#94a3b8', '科技': '#60a5fa', '金融': '#22c55e', '醫療': '#2dd4bf',

@@ -59,7 +59,7 @@ class SheetOrders(unittest.TestCase):
         self.assertEqual((SH.mode('claude'), SH.mode('agy'), SH.mode('codex')), ('csv', None, None))
         os.environ['GOOGLE_SA_KEY'] = '{}'
         self.assertEqual(SH.mode('claude'), 'api')
-        self.assertIsNone(SH.mode('agy'))   # AGY 已退賽，不讀 AGY_下單表
+        self.assertIsNone(SH.mode('agy'))   # AGY 已移出比賽，不讀 AGY_下單表
         self.assertFalse(SH.active('codex'))
 
     def test_open_once_and_close(self):
@@ -96,23 +96,22 @@ class SheetOrders(unittest.TestCase):
         self.assertIn('退單', res[2]); self.assertIn('超過', res[3])
         self.assertEqual(s['positions'], [])
 
-    def test_codex_retired(self):
+    def test_agy_codex_removed(self):
         s = self.state()
-        self.assertIn('退賽', P.handle_order(s, {'agent': 'codex', 'action': 'open', 'ticker': 'NVDA', 'side': 'long',
-                                                'qty': 1, 'stop': 190, 'target': 220}))
-        self.assertEqual((s['positions'], s['accounts']['codex']['cash']), ([], 10000.0))
-        self.assertFalse(hasattr(P, 'ensure_codex_once_per_boot'))
-
-    def test_agy_retired_position_frozen(self):
-        s = self.state()
+        s['accounts'].update({'agy': {'cash': 8300.0}, 'codex': {'cash': 9000.0}})
         s['positions'].append({'id': '00b19a', 'agent': 'agy', 'ticker': 'TGT', 'side': 'long', 'qty': 10, 'entry': 168.45,
-                               'stop': 162.8, 'stop0': 162.8, 'target': 182.5, 'last_check': 0})
-        self.assertIn('退賽', P.handle_order(s, {'agent': 'agy', 'action': 'close', 'position_id': '00b19a'}))
-        self.assertIn('退賽', P.handle_order(s, {'agent': 'agy', 'action': 'modify', 'position_id': '00b19a', 'stop': 150, 'target': 200}))
-        bar = {'t': 1, 'o': 160.0, 'h': 161.0, 'l': 150.0, 'c': 155.0}   # 跌破停損 162.8
-        P.chart = lambda tk, *a, **k: {'price': 155.0, 'time': 1, 'bars': [bar]}
-        P.check_exits(s)   # 待決定：不平倉、不改
-        self.assertEqual((len(s['positions']), s['positions'][0]['stop'], s['trades']), (1, 162.8, []))
+                               'stop': 162.8, 'target': 182.5})
+        s['trades'] = [{'agent': 'codex', 'ticker': 'NVDA', 'pnl': 10.0}, {'agent': 'claude', 'ticker': 'AMD', 'pnl': 5.0}]
+        s['equity_history'] = [{'date': '2026-12-10', 'equity': {'claude': 10100.0, 'agy': 9900.0, 'codex': 9800.0}}]
+        self.assertTrue(P.purge_removed(s))
+        self.assertEqual(sorted(s['accounts']), sorted(P.AGENTS))
+        self.assertEqual((s['positions'], [t['agent'] for t in s['trades']]), ([], ['claude']))
+        self.assertEqual(s['equity_history'][0]['equity'], {'claude': 10100.0})
+        self.assertFalse(P.purge_removed(s))   # 第二次不再變動
+        self.assertNotIn('agy', P.AGENTS + list(P.NAMES)); self.assertFalse(hasattr(P, 'ensure_codex_once_per_boot'))
+        self.assertIn('退單', P.handle_order(s, {'agent': 'codex', 'action': 'open', 'ticker': 'NVDA', 'side': 'long',
+                                                'qty': 1, 'stop': 190, 'target': 220}))
+        self.assertEqual(s['positions'], [])
 
     def test_spark_external_account(self):
         json.dump({'spark': {'cash': 6846.14, 'positions': [{'id': 'sp1', 'ticker': 'PLTR', 'side': 'long', 'qty': 16,

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Google 試算表下單（Claude、Spark、Muse；AGY、Codex 已退賽）：每次撮合時讀各隊試算表的新列，照 paper.py 的 open／close／modify 規則撮合。
+Google 試算表下單（Claude、Spark、Muse）：每次撮合時讀各隊試算表的新列，照 paper.py 的 open／close／modify 規則撮合。
 
 試算表第一列是標題，欄位依序（A～J）：
   送出時間(美東)、動作、代號、方向、股數、停損、停利、倉位ID、理由、引擎處理結果
@@ -27,7 +27,7 @@ LEDGER = os.path.join(BASE, 'data', 'sheet_orders.json')
 EXT_FILE = os.path.join(BASE, 'data', 'external_agents.json')
 TAKEOVER = os.path.join(BASE, 'data', 'sheet_takeover.json')   # Spark／Muse 的起始帳戶（經 PR 審閱後才接手）
 
-SHEETS = {   # 試算表 ID（不是機密：沒有分享權限的人打不開）；AGY 已退賽，不讀 AGY_下單表（表格先留著）
+SHEETS = {   # 試算表 ID（不是機密：沒有分享權限的人打不開）
     'claude': '1kzvHX0DlambvA1WuR2rUQXSfmDxX0snI6wRS0i1baeA',
     'spark': '1iukLTud-04hvS4BjDY45hNBfLik6J4MAquODb-Hpajc',
     'muse': '1kGMn7EVFjMbO6m3150OMexvm-6KXwSjL1He8tk-0KTI',

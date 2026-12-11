@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-模擬交易對戰：Claude vs AGY（美股，各 US$10,000）
+模擬交易對戰：Claude vs Spark vs Muse（美股，各 US$10,000）
 只用 Python 標準函式庫。
 
 指令：
   python paper.py run                 撮合下單匣、檢查停損停利（盤前／盤中／盤後）、20:05 ET 後推 Discord 戰報（排程每 15 分鐘跑）
-  python paper.py status [agent]      印出帳戶狀態（JSON），給 Claude／AGY 決策前讀
+  python paper.py status [agent]      印出帳戶狀態（JSON），給 Claude 決策前讀
   python paper.py report              印出戰報文字（不推送）
   python paper.py report --post       印出並推送 Discord
   python paper.py order agent open TICKER long|short QTY STOP TARGET 理由...
@@ -33,10 +33,9 @@ INBOX = os.path.join(BASE, 'orders', 'inbox')
 DONE = os.path.join(BASE, 'orders', 'done')
 WEBHOOK_FILES = [os.path.join(BASE, 'paper_webhook.txt'),
                  r'C:\Users\EVA\.gemini\antigravity\scratch\claude_migration\上車提醒_webhook.txt']
-AGENTS = ['claude', 'agy', 'codex']  # Muse、Spark 的帳戶在 data/external_agents.json（試算表下單時一樣由本引擎撮合，見 sheets.py）
-RETIRED = {'codex': '2026-12-11', 'agy': '2026-12-11'}   # 已退賽：保留戰績與交易紀錄，不再接受新單
-FROZEN = {'agy'}   # 退賽時還有持倉、處理方式待決定：先不檢查停損停利（不平倉、不改），淨值照現價算
-NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'muse': 'Muse', 'spark': 'Spark'}
+AGENTS = ['claude']  # Muse、Spark 的帳戶在 data/external_agents.json（試算表下單時一樣由本引擎撮合，見 sheets.py）
+REMOVED = ('agy', 'codex')   # 2026-12-11 從比賽移除：讀檔時把它們的帳戶、持倉、交易、淨值紀錄拿掉（舊資料留在 git 歷史）
+NAMES = {'claude': 'Claude', 'muse': 'Muse', 'spark': 'Spark'}
 START_CASH = 10000.0
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
 
@@ -68,10 +67,24 @@ def log(msg):
 
 
 # ---------- 狀態 ----------
+def purge_removed(s):
+    """拿掉已移除隊伍（REMOVED）的帳戶、持倉、交易、退單與每日淨值；回傳有沒有改到"""
+    before = json.dumps(s, sort_keys=True)
+    for a in REMOVED:
+        s.get('accounts', {}).pop(a, None)
+    for k in ('positions', 'trades', 'rejected'):
+        s[k] = [x for x in s.get(k, []) if x.get('agent') not in REMOVED]
+    for h in s.get('equity_history', []):
+        for a in REMOVED:
+            (h.get('equity') or {}).pop(a, None)
+    return json.dumps(s, sort_keys=True) != before
+
+
 def load():
     if os.path.exists(STATE):
         with open(STATE, encoding='utf-8') as f:
             s = json.load(f)
+        purge_removed(s)
         for a in AGENTS:  # 新加入的參賽者從 US$10,000 開始
             s['accounts'].setdefault(a, {'cash': START_CASH})
         return s
@@ -206,8 +219,6 @@ def handle_order(s, o, allowed=None):
     allowed = allowed or AGENTS
     if agent not in allowed:
         return reject(s, o, 'agent 必須是 ' + ' / '.join(allowed))
-    if agent in RETIRED:
-        return reject(s, o, f'{NAMES.get(agent, agent)} 已於 {RETIRED[agent]} 退賽，不再接受新單')
     act = o.get('action')
     if act == 'open':
         tk = str(o.get('ticker', '')).upper().strip()
@@ -278,8 +289,6 @@ def handle_order(s, o, allowed=None):
 
 def check_exits(s):
     for p in list(s['positions']):
-        if p.get('agent') in FROZEN:   # 退賽隊伍的持倉待決定，先不動
-            continue
         try:
             bars = [b for b in chart(p['ticker'])['bars'] if b['t'] >= p['last_check'] - 300]
         except Exception as e:
@@ -363,7 +372,7 @@ def webhook_url():
 
 
 def post_chart(label='', s=None):
-    """五位 AI 淨值曲線＋排行圖推到 Discord（discord_chart.py）"""
+    """各隊淨值曲線＋排行圖推到 Discord（discord_chart.py）"""
     url = webhook_url()
     if not url:
         return
@@ -401,7 +410,7 @@ def ensure_dashboard():
     flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == 'nt' else 0   # DETACHED | NEW_GROUP | NO_WINDOW
     script = os.path.join(BASE, 'live_server.py')
     try:
-        # AGY 排程結束時會連子程式一起關掉（Windows Job），所以要「脫離」或改由 WMI 啟動才能常駐
+        # 排程結束時會連子程式一起關掉（Windows Job），所以要「脫離」或改由 WMI 啟動才能常駐
         subprocess.Popen([exe, script], cwd=BASE, creationflags=flags | 0x01000000,   # CREATE_BREAKAWAY_FROM_JOB
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True)
         log('觀戰面板沒在跑，已自動啟動')
@@ -417,15 +426,15 @@ def ensure_dashboard():
             log(f'觀戰面板啟動失敗：{e}')
 
 
-COLORS = {'claude': 0x10b981, 'agy': 0x38bdf8, 'codex': 0xf59e0b, 'spark': 0xa855f7, 'muse': 0xec4899, 'arena': 0x6366f1}
-ICONS = {'claude': '🟢', 'agy': '🔵', 'codex': '🟠', 'spark': '🟣', 'muse': '🩷', 'arena': '📅'}
-NAMES.setdefault('arena', '模擬交易戰報')   # 五位合併的卡片（每週戰報），不是參賽者
+COLORS = {'claude': 0x10b981, 'spark': 0xa855f7, 'muse': 0xec4899, 'arena': 0x6366f1}
+ICONS = {'claude': '🟢', 'spark': '🟣', 'muse': '🩷', 'arena': '📅'}
+NAMES.setdefault('arena', '模擬交易戰報')   # 全部選手合併的卡片（每週戰報），不是參賽者
 NAMES.setdefault('mao', '茂（FT 對照組）')   # 只用在 Discord 每日戰報的對照組卡片，不是參賽者
 COLORS['mao'], ICONS['mao'] = 0x64748b, '📋'
 
 
 def post_discord(text, username='模擬交易戰報', agent=None, title=None):
-    """五位 AI 統一格式：同一種卡片（embed），各自固定顏色＋圖示，標題【名字】＋美東／台北時間"""
+    """各隊統一格式：同一種卡片（embed），各自固定顏色＋圖示，標題【名字】＋美東／台北時間"""
     url = webhook_url()
     if not url:
         log('找不到 Discord webhook，略過推送')
@@ -533,7 +542,7 @@ def cmd_run():
                     pass
             s['equity_history'].append({'date': today, 'equity': {a: round(equity(s, a, prices), 2) for a in AGENTS}})
             flush_events()
-            for a in [a for a in AGENTS if a not in RETIRED]:   # 已退賽的不再推每日戰報（淨值照記）
+            for a in AGENTS:
                 text = report_text(s, a)
                 print(text + '\n')
                 post_discord(text, NAMES[a], agent=a, title='每日戰報')
@@ -577,8 +586,6 @@ def cmd_order(argv):
         print('action 只能是 open / close / modify / note'); sys.exit(1)
     if agent not in AGENTS:
         print('agent 只能是 ' + ' / '.join(AGENTS)); sys.exit(1)
-    if agent in RETIRED:
-        print(f'{NAMES[agent]} 已於 {RETIRED[agent]} 退賽，不再接受新單'); sys.exit(1)
     box = os.path.join(INBOX, agent)
     os.makedirs(box, exist_ok=True)
     fp = os.path.join(box, f"{et_now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.json")
@@ -588,13 +595,11 @@ def cmd_order(argv):
 
 
 def cmd_advise(argv):
-    """顧問任務：python paper.py advise <claude|agy|codex> <JSON／JSON 檔／一行文字>；放進自己的下單匣，引擎存到 data/advice/"""
+    """顧問任務：python paper.py advise claude <JSON／JSON 檔／一行文字>；放進自己的下單匣，引擎存到 data/advice/"""
     import mao
     agent, raw = argv[0].lower(), ' '.join(argv[1:]).strip()
     if agent not in AGENTS:
         print('agent 只能是 ' + ' / '.join(AGENTS)); sys.exit(1)
-    if agent in RETIRED:
-        print(f'{NAMES[agent]} 已於 {RETIRED[agent]} 退賽，不再接受新單'); sys.exit(1)
     if raw and os.path.isfile(raw):
         raw = open(raw, encoding='utf-8').read().strip()
     items = mao.normalize_items(json.loads(raw)) if raw[:1] in '{[' else mao.parse_advice_text(raw)

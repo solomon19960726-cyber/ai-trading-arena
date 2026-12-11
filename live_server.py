@@ -5,7 +5,7 @@
 - 網頁：http://localhost:8888/      資料：/api/state
 - 只開在本機（127.0.0.1），同網路的其他裝置連不到
 - 盤前～盤後（美東 4:00–20:00、週一至五）每 45 秒更新報價；其他時間每 10 分鐘
-- 盤中每 30 分鐘記一筆五位淨值到 data/equity_curve.json（畫淨值曲線用）
+- 盤中每 30 分鐘記一筆各隊淨值到 data/equity_curve.json（畫淨值曲線用）
 - 每 2 分鐘用機器人（discord_bot.txt）自動讀 #模擬交易對戰 的【Muse】【Spark】推播；POST /api/sync 可手動貼上
 參賽的 AI 決策時不可以打開這個面板、它的資料或 8888 埠（見 RULES.md 公平原則）。
 """
@@ -450,7 +450,7 @@ def mao_advice_message(text, msg_time=None):
     if not m:
         return False
     agent = m.group(1).lower()
-    if agent in ('muse', 'spark'):   # Claude／AGY／Codex 的顧問卡片是引擎自己推的，已經存過
+    if agent in ('muse', 'spark'):   # Claude 的顧問卡片是引擎自己推的，已經存過
         try:
             when = datetime.fromisoformat(msg_time).astimezone(dashboard.et_now().tzinfo).isoformat(timespec='seconds') if msg_time else None
         except Exception:
@@ -473,7 +473,7 @@ def detect_agent(text, username=''):
 
 
 FEED_FILE = os.path.join(BASE_DIR, 'data', 'discord_feed.json')   # 觀戰網頁的「Discord 動態」鏡像
-FEED_NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'spark': 'Spark', 'muse': 'Muse'}
+FEED_NAMES = {'claude': 'Claude', 'spark': 'Spark', 'muse': 'Muse'}
 
 
 def feed_item(m):
@@ -484,6 +484,8 @@ def feed_item(m):
     tagged = re.search(r'【\s*(Claude|AGY|Codex|Spark|Muse)\s*】', text, re.I)
     if not (m.get('webhook_id') or (m.get('author') or {}).get('bot') or tagged):
         return None
+    if re.search(r'【\s*(AGY|Codex)\s*】', text, re.I) or re.match(r'(agy|codex)\b', author, re.I):
+        return None   # AGY、Codex 已移出比賽，舊訊息不再顯示
     agent = tagged.group(1).lower() if tagged else next((k for k, v in FEED_NAMES.items() if v.lower() in author.lower()), 'arena')
     if not (m.get('webhook_id') or (m.get('author') or {}).get('bot')):
         author = FEED_NAMES[agent]   # 人工轉貼的訊息顯示 AI 名字，不把貼文者的 Discord 帳號公開在網頁上

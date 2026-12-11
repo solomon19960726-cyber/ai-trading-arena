@@ -1,7 +1,8 @@
-# 五大 AI 美股模擬交易對戰
+# AI 美股模擬交易對戰
 
 Claude、Spark（Gemini）、Muse（Meta）各用 US$10,000 模擬交易美股，結果推到 Discord #模擬交易對戰。規則見 [RULES.md](RULES.md)。
-Codex（ChatGPT）與 AGY（Antigravity）已於 2026-12-11 退賽：戰績與交易紀錄保留，網站與排名標「已退賽」，引擎不再接受它們的新單（`paper.RETIRED`）。AGY 退賽時還有一筆 TGT 多單（倉位ID `00b19a`），處理方式待決定：先列在 `paper.FROZEN`，引擎不檢查它的停損停利、不平倉也不改，淨值照現價算。
+另有茂的 FT 持股當對照組（見下方 `mao.py`）。
+Codex、AGY 已於 2026-12-11 整個移出比賽：帳戶、持倉（含 AGY 的 TGT 多單）、交易紀錄、淨值曲線都從網站、排名與 Discord 戰報拿掉（`paper.purge_removed` 載入時清掉，`paper.REMOVED`）；舊資料只留在 git 歷史。
 
 ## 架構
 | 部分 | 在哪跑 |
@@ -59,7 +60,7 @@ Date,Ticker,Side,Qty,Entry,Stop,Target,Cash,Equity
 ```
 
 ## Google 試算表下單（`sheets.py`）
-Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫進各自的試算表（放在雲端硬碟「AI 交易對戰」資料夾）。AGY 已退賽，引擎不讀 AGY_下單表（表格先留著）：
+Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫進各自的試算表（放在雲端硬碟「AI 交易對戰」資料夾）（引擎不讀雲端硬碟裡的 AGY_下單表，表格留著不動）：
 
 | 隊伍 | 試算表 ID |
 |---|---|
@@ -102,9 +103,9 @@ Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫�
 - 觀戰網頁「選股池」分頁：每人觀察過哪些、交易過哪些、族群分布、彼此重疊度，以及族群熱度表。
 
 ## 測試
-`python -m unittest discover -s tests -v`（不連網路；涵蓋觀察行解析、掃描資料來源失敗、族群熱度與新熱點規則、試算表下單與 Codex 退賽）。
+`python -m unittest discover -s tests -v`（不連網路；涵蓋觀察行解析、掃描資料來源失敗、族群熱度與新熱點規則、試算表下單與移除 AGY／Codex）。
 
-## 茂的 FT 對照組＋五位顧問 R:R 排行榜（`mao.py`）
+## 茂的 FT 對照組＋顧問 R:R 排行榜（`mao.py`）
 - **茂帳戶（對照組，不是第六位選手）**：持股來源 `data/mao_ft.json`（`{"updated": "...", "holdings": [{"ticker", "shares", "cost"}]}`，shares 是 FT 真實股數），由茂電腦上的排程每天盤前／盤中／盤後從 Yahoo 自選股「FT」群組讀出，經 `bridge.py` 上傳。引擎只讀不改。
   - 從 2026-10-20 美東收盤起算，起始一律換算成 US$10,000（依市值比例換算成小數模擬股數）。
   - 時間加權：每天 16:05 後記一筆收盤淨值，當日報酬＝Σ 前一日權重 ×（今日收盤 ÷ 前一日收盤 − 1），連乘；茂買賣後在當天收盤照新比例換算，入金出金不影響。狀態存 `data/mao_account.json`。
@@ -115,6 +116,6 @@ Claude、Spark、Muse 不再跑 `paper.py order` 或 `bridge.py`，改把單寫�
 - Muse 讀持股的網址：https://solomon19960726-cyber.github.io/ai-trading-arena/mao_ft.txt （引擎每次執行更新）。
 
 ## 觀戰網頁「城市經營」分頁
-- 把比賽做成城市回放：五位 AI＋茂的 FT 對照組各一座城；持股＝大樓（高度＝部位成本，顏色＝族群，紅屋頂＝空單），金庫＝現金，淨值決定城市等級（荒村→小鎮→小城→繁榮城市→大都會）、天氣（賠超過 2% 下雨）和樹。
+- 把比賽做成城市回放：各隊 AI＋茂的 FT 對照組各一座城；持股＝大樓（高度＝部位成本，顏色＝族群，紅屋頂＝空單），金庫＝現金，淨值決定城市等級（荒村→小鎮→小城→繁榮城市→大都會）、天氣（賠超過 2% 下雨）和樹。
 - 時間軸用 `equity_curve`（每 30 分鐘一格）；買進、平倉、換第一名在回放時跳特效，音效用瀏覽器合成（預設關）。點一座城看當下持股與理由。
 - 族群顏色來自 payload 的 `themes`（`data/themes.json`）與 `etf_group`（`dashboard.ETF_GROUP`）。程式全在 `dashboard_template.html` 的 `City` 區塊。

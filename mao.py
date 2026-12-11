@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-茂的 FT 對照組＋五位顧問 R:R 排行榜（只給觀戰網頁與 Discord 每日戰報用）
+茂的 FT 對照組＋各隊顧問 R:R 排行榜（只給觀戰網頁與 Discord 每日戰報用）
 
 一、茂帳戶（對照組，不是第六位選手）
   - 持股來源 data/mao_ft.json：{"updated": "...", "holdings": [{"ticker", "shares", "cost"}]}（shares 是 FT 真實股數）
@@ -10,7 +10,7 @@
     茂買賣後（股數變化）在當天收盤照新比例重新換算，入金出金不影響報酬。只照茂真實 FT 持股變化，AI 建議不會自動出場。
   - 狀態存 data/mao_account.json。
 
-二、顧問建議（Claude／AGY／Codex 用 paper.py advise；Muse／Spark 在 Discord 推「【名字】茂持股顧問」）
+二、顧問建議（Claude 用 paper.py advise；Muse／Spark 在 Discord 推「【名字】茂持股顧問」）
   - 每筆：建議時間、代號、當時價格、建議（續抱／減碼／加碼／出場）、停損、停利、R:R、理由；存 data/advice/YYYY-MM.json。
   - 判定（多單）：之後用 5 分 K（含盤前盤後）看先碰停利還是停損；同一根都碰算停損；跳空越過用開盤價成交。
     20 個交易日都沒碰到 → 以當時價格結算（到期）。
@@ -36,8 +36,8 @@ BASE_VALUE = 10000.0
 EXPIRY_DAYS = 20
 STAKE = 1000.0
 MIN_RANKED = 3
-ADVISORS = ['claude', 'agy', 'codex', 'spark', 'muse']
-NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'spark': 'Spark', 'muse': 'Muse'}
+ADVISORS = ['claude', 'spark', 'muse']
+NAMES = {'claude': 'Claude', 'spark': 'Spark', 'muse': 'Muse'}
 ACTIONS = ('續抱', '減碼', '加碼', '出場')
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
 
@@ -210,7 +210,7 @@ def holdings_text(prices=None, fetch_price=None):
 LINE_RE = re.compile(r'^\W*\$?([A-Z]{1,5}(?:\.[A-Z])?)\s*[｜|]\s*(續抱|減碼|加碼|出場)\s*[｜|]\s*停損\s*\$?([\d.,]+)\s*[｜|]\s*停利\s*\$?([\d.,]+)'
                      r'(?:\s*[｜|]\s*R:R\s*[\d.]+)?\s*(?:[｜|]\s*(.*))?$', re.I)
 LINE_SHORT = re.compile(r'^\W*\$?([A-Z]{1,5}(?:\.[A-Z])?)\s+(續抱|減碼|加碼|出場)\s+\$?([\d.,]+)\s+\$?([\d.,]+)\s*(.*)$')
-ADVISOR_TAG = re.compile(r'【\s*(Claude|AGY|Codex|Spark|Muse)\s*】\s*茂持股顧問', re.I)
+ADVISOR_TAG = re.compile(r'【\s*(Claude|Spark|Muse)\s*】\s*茂持股顧問', re.I)
 
 
 def _num(x):
