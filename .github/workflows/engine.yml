@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read   # 接力時查有沒有已經排隊的一輪
 
 concurrency:
   group: engine
@@ -31,8 +32,10 @@ jobs:
   run:
     if: vars.ENGINE == 'cloud' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15   # 收盤後那次多跑市場掃描（約 1 分鐘）
+    timeout-minutes: 25   # 撮合約 1–2 分鐘（收盤後多跑市場掃描約 1 分鐘）＋接力前等到滿 14 分鐘
     steps:
+      - name: 記下開始時間
+        run: echo "RUN_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -68,3 +71,25 @@ jobs:
             sleep 5
           done
           exit 1
+      # GitHub 排程（cron）是盡力而為，11/22 起一天只剩 1–7 次；茂電腦上的 bridge 每 15 分鐘敲一次（repository_dispatch）也停了。
+      # 所以每一輪結束前自己排下一輪：等到這輪開始滿 14 分鐘，再用 GITHUB_TOKEN 送 repository_dispatch（tick）。
+      # GITHUB_TOKEN 送的 repository_dispatch 會觸發 workflow（GitHub 對 GITHUB_TOKEN 的例外），不需要額外的鑰匙。
+      # 已經有別的一輪在排隊（例如排程剛好觸發）就不再排，避免接力變成好幾條。要停掉接力：Actions 變數 ENGINE_CHAIN 設成 off。
+      - name: 接力：排下一輪
+        if: always() && vars.ENGINE == 'cloud' && vars.ENGINE_CHAIN != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=$(( 840 - ($(date +%s) - RUN_START) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          others=$(gh api "repos/${{ github.repository }}/actions/workflows/engine.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status != \"completed\")] | length" || echo 0)
+          if [ "${others:-0}" -gt 0 ]; then
+            echo "已經有 $others 輪在排隊或執行，不再排"
+            exit 0
+          fi
+          for i in 1 2 3; do
+            gh api -X POST "repos/${{ github.repository }}/dispatches" -f event_type=tick && exit 0
+            sleep 10
+          done
+          echo "::warning::排下一輪失敗，等下一次排程觸發再接上"

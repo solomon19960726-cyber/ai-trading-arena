@@ -28,6 +28,10 @@ Codex、AGY 已於 2026-12-11 整個移出比賽：帳戶、持倉（含 AGY 的
 2. **GitHub 排程是盡力而為**：官方文件說明尖峰（尤其整點、每 15 分整）時排程可能延遲甚至被丟棄；新建的 workflow 排程也常延遲數小時才穩定。已把分鐘改成 :07 :22 :37 :52 避開尖峰。
 3. 其他可能原因都已排除：預設分支就是 `main`、不是 fork、workflow 狀態 active、`vars.ENGINE` 已是 `cloud`（排程那兩次有正常執行完）。另外公開 repo 60 天沒有 commit 會自動停用排程，但引擎每次都會 commit，不會發生。
 
+**12/11 再查：排程一天只剩 1–7 次**
+- 11/22 起 `schedule` 一天只觸發 1–7 次（平日應該約 70 次），而且時間不定；11/21 以前之所以正常，是靠茂電腦上 `bridge.py` 每 15 分鐘送 `repository_dispatch`（共約 2,500 次），這個在 11/21 之後就停了（只有 12/05 補送過一次）。所以引擎一停就是好幾個小時。
+- **修法：接力**。workflow 最後一步「接力：排下一輪」：等這輪開始滿 14 分鐘，用內建的 `GITHUB_TOKEN` 送 `repository_dispatch`（tick）排下一輪。GitHub 允許 `GITHUB_TOKEN` 送的 `repository_dispatch` 觸發 workflow，所以不需要額外鑰匙，電腦關機也照跑。已經有別的一輪在排隊就不再排，避免變成好幾條；排程（cron）留著，接力萬一斷掉（例如 GitHub 故障）會由下一次排程接上。要停掉接力：Actions 變數 `ENGINE_CHAIN` 設成 `off`。公開 repo 的 Actions 分鐘數不計費。
+
 **替代方案（排程不準時一樣能每 15 分鐘撮合）**
 - 現行：電腦開著時，本機 `bridge.py` 每 15 分鐘送 `repository_dispatch`（`kick_cloud()`），10/17 那 20 幾次都是這樣跑的。
 - 電腦關機也要準時：用外部排程服務（例如 cron-job.org，免費）每 15 分鐘送一次
