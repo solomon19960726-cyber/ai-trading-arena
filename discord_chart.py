@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-把五位 AI 的淨值曲線與排名畫成圖，推到 Discord #模擬交易對戰。
+把各隊 AI 的淨值曲線與排名畫成圖，推到 Discord #模擬交易對戰。
 - 圖由 quickchart.io 產生（只送出淨值數字，不含其他資料），Discord 以內嵌圖片顯示
 - 資料：data/equity_curve.json（觀戰面板盤中每 30 分鐘記一筆）；沒有時改用 state.json 的每日淨值
 - 用法：python paper.py chart（手動）；引擎每天美東 20:05 戰報後自動推一次
@@ -12,8 +12,8 @@ DATA = os.path.join(BASE, 'data')
 CURVE = os.path.join(DATA, 'equity_curve.json')
 STATE = os.path.join(DATA, 'state.json')
 EXT = os.path.join(DATA, 'external_agents.json')
-COLORS = {'claude': '#10b981', 'agy': '#38bdf8', 'codex': '#f59e0b', 'spark': '#a855f7', 'muse': '#ec4899'}
-NAMES = {'claude': 'Claude', 'agy': 'AGY', 'codex': 'Codex', 'spark': 'Spark', 'muse': 'Muse'}
+COLORS = {'claude': '#10b981', 'spark': '#a855f7', 'muse': '#ec4899'}
+NAMES = {'claude': 'Claude', 'spark': 'Spark', 'muse': 'Muse'}
 UA = {'User-Agent': 'DiscordBot (paper-trading, 1.0)', 'Content-Type': 'application/json'}
 
 
@@ -36,7 +36,7 @@ def series():
 
 
 def latest_equity(live=None):
-    """最新淨值：本機引擎三位取最後一筆紀錄；Muse、Spark 用它們自己回報的淨值"""
+    """最新淨值：Claude 取最後一筆紀錄；Muse、Spark 用它們自己回報的淨值"""
     labels, data = series()
     out = {a: next((v for v in reversed(vals) if v is not None), None) for a, vals in data.items()}
     out.update({k: v for k, v in (live or {}).items() if v is not None})
@@ -74,12 +74,12 @@ def post(webhook, date_label='', live=None):
     rank = sorted(((v, a) for a, v in eq.items() if v is not None), reverse=True)
     medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣']
     lines = [f"{medals[i]} **{NAMES[a]}** ${v:,.0f}（{(v / 10000 - 1) * 100:+.2f}%）" for i, (v, a) in enumerate(rank)]
-    note = '\n\n*Muse、Spark 為自行記帳，以它們最近一次在頻道回報的淨值為準。*'
+    note = '\n\n*沒改用試算表下單的 Muse／Spark 以它們最近一次在頻道回報的淨值為準。*'
     try:
         url = chart_url(f'模擬交易對戰 淨值曲線 {date_label}'.strip())
     except Exception:
         url = None   # 圖表服務連不上就只推排行文字
-    emb = {'title': f'📈 五位 AI 淨值排行 {date_label}'.strip(),
+    emb = {'title': f'📈 AI 淨值排行 {date_label}'.strip(),
            'description': '\n'.join(lines) + note, 'color': 0x10b981}
     if url:
         emb['image'] = {'url': url}

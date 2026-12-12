@@ -1,0 +1,16 @@
+{
+  "spark": {
+    "as_of": "2026-12-11 08:18 ET（Spark 盤前決策自結帳本，淨值 $9,555.14）",
+    "cash": 6846.14,
+    "positions": [
+      {"id": "sp606021", "ticker": "BIIB", "side": "long", "qty": 9, "entry": 303.57, "stop": 291.50, "target": 327.71}
+    ]
+  },
+  "muse": {
+    "as_of": "2026-12-11 09:28 ET（Muse 決策紀錄自結帳本，淨值 $9,047.21）",
+    "cash": 5820.61,
+    "positions": [
+      {"id": "mu633400", "ticker": "AVGO", "side": "long", "qty": 10, "entry": 322.00, "stop": 300, "target": 360}
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-模擬交易對戰（Claude vs AGY vs Codex vs Spark vs Muse）即時觀戰面板生成器
+模擬交易對戰（Claude vs Spark vs Muse，另有茂的 FT 對照組）即時觀戰面板生成器
 讀取 paper_trading/data/state.json、external_agents.json、orders/done、decisions/*_學習筆記.md
 結合 Yahoo Finance 即時報價，產出互動式觀戰面板 HTML。
 """
@@ -15,18 +15,17 @@ DONE_DIR = os.path.join(BASE, 'orders', 'done')
 INBOX_DIR = os.path.join(BASE, 'orders', 'inbox')
 DECISIONS_DIR = os.path.join(BASE, 'decisions')
 OUT_HTML = os.path.join(BASE, 'arena_dashboard.html')
-CURVE_FILE = os.path.join(DATA, 'equity_curve.json')   # live_server 每 30 分鐘記一筆五位淨值
+CURVE_FILE = os.path.join(DATA, 'equity_curve.json')   # 盤中每 30 分鐘記一筆各隊淨值
 
 START_CASH = 10000.0
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36'}
 
 AGENT_META = {
     'claude': {'name': 'Claude', 'org': 'Anthropic', 'style': '', 'color': '#10b981', 'engine': '本機撮合引擎'},
-    'agy':    {'name': 'AGY',    'org': 'Antigravity', 'style': '', 'color': '#38bdf8', 'engine': '本機撮合引擎'},
-    'codex':  {'name': 'Codex',  'org': 'OpenAI',    'style': '', 'color': '#f59e0b', 'engine': '本機撮合引擎'},
     'spark':  {'name': 'Spark',  'org': 'Google Gemini', 'style': '', 'color': '#a855f7', 'engine': '雲端獨立推播'},
     'muse':   {'name': 'Muse',   'org': 'Meta',      'style': '', 'color': '#ec4899', 'engine': '雲端獨立推播'},
 }
+REMOVED = ('agy', 'codex')   # 2026-12-11 從比賽移除：讀檔時拿掉它們的資料（舊資料留在 git 歷史）
 
 
 def et_now():
@@ -84,8 +83,6 @@ def read_learning_notes():
     notes = {}
     mapping = {
         'claude': 'claude_學習筆記.md',
-        'agy': 'agy_學習筆記.md',
-        'codex': 'codex_學習筆記.md',
         'spark': 'spark_學習筆記.md',
         'muse': 'muse_學習筆記.md',
     }
@@ -122,6 +119,8 @@ def read_discord_events(state, ext):
                 items = data if isinstance(data, list) else [data]
                 for it in items:
                     ag = str(it.get('agent', '')).lower()
+                    if ag not in AGENT_META:
+                        continue
                     act = it.get('action', '')
                     if act == 'note':
                         events.append({
@@ -234,7 +233,7 @@ def strategy_stats(a, state, ext):
         cnt[p.get('ticker')] = cnt.get(p.get('ticker'), 0) + 1
     top = [k for k, _ in sorted(cnt.items(), key=lambda x: -x[1])[:3]]
     decisions = 0
-    if a['id'] in ('claude', 'agy', 'codex') and os.path.exists(DONE_DIR):
+    if a['id'] == 'claude' and os.path.exists(DONE_DIR):
         for fp in glob.glob(os.path.join(DONE_DIR, '*.json')):
             try:
                 d = json.load(open(fp, encoding='utf-8'))
@@ -274,12 +273,19 @@ def load_scan():
             'new_highs': [t for t, _ in sc.get('new_highs', [])], 'earnings': sc.get('earnings', [])}
 
 
+def _mentions_removed(m):
+    """引擎自己推的舊戰報／排行還列著 AGY、Codex（AI 自己貼文裡順帶提到的不算）"""
+    text = (m.get('content') or '') + ''.join((e.get('title') or '') + (e.get('description') or '') for e in m.get('embeds') or [])
+    return bool(re.search(r'(?<![A-Za-z])(AGY|Codex)(?![A-Za-z])', text, re.I))
+
+
 def load_feed():
     """Discord 頻道鏡像（live_server.poll_discord 存的），最新在前；每則附上程式擷取的重點"""
     try:
         feed = list(reversed(json.load(open(os.path.join(DATA, 'discord_feed.json'), encoding='utf-8'))))[:150]
     except Exception:
         return []
+    feed = [m for m in feed if m.get('agent') not in REMOVED and not (m.get('agent') == 'arena' and _mentions_removed(m))]
     for m in feed:
         m.update(analyze_message(m))
     return feed
@@ -442,7 +448,7 @@ def stock_pools(state, ext, feed):
                 w['view'], P[agent]['watch_last'] = view or w['view'], when
         for tk in set(re.findall(r'(?<![A-Za-z])([A-Z]{2,5})(?![A-Za-z])', rest)) & known:
             P[agent]['mentioned'][tk] = P[agent]['mentioned'].get(tk, 0) + 1
-    # Claude／AGY／Codex：引擎下單匣的決策紀錄；Muse／Spark：Discord 鏡像
+    # Claude：引擎下單匣（含試算表）的決策紀錄；Muse／Spark：Discord 鏡像
     for fp in sorted(glob.glob(os.path.join(DONE_DIR, '*.json'))):
         try:
             d = json.load(open(fp, encoding='utf-8'))
@@ -567,18 +573,22 @@ def discord_digest(feed, day=None):
             'bulls': bulls, 'bears': bears, 'neutral': neutral, 'trades': trades, 'hot': hot}
 
 
+def _drop_removed(curve):
+    for p in curve:
+        for a in REMOVED:
+            (p.get('equity') or {}).pop(a, None)
+    return curve
+
+
 def load_curve_all():
     try:
-        return json.load(open(CURVE_FILE, encoding='utf-8'))
+        return _drop_removed(json.load(open(CURVE_FILE, encoding='utf-8')))
     except Exception:
         return []
 
 
 def load_curve():
-    try:
-        return json.load(open(CURVE_FILE, encoding='utf-8'))[-400:]
-    except Exception:
-        return []
+    return load_curve_all()[-400:]
 
 
 def finance_metrics(positions, trades, eq, cash):
@@ -641,11 +651,21 @@ def drawdown_stats(curve, current):
     return {a: round(mdd[a], 2) for a in ids}, {a: (-cur[a] if cur[a] is not None else 0.0) for a in ids}, series
 
 
+def _sheet_active(ag_id):
+    try:
+        import sheets
+        return sheets.active(ag_id)
+    except Exception:
+        return False
+
+
 def build_state(fast=True):
     state = json.load(open(STATE_FILE, encoding='utf-8')) if os.path.exists(STATE_FILE) else {
-        'accounts': {a: {'cash': START_CASH} for a in ('claude', 'agy', 'codex')},
+        'accounts': {'claude': {'cash': START_CASH}},
         'positions': [], 'trades': [], 'rejected': [], 'equity_history': []
     }
+    import paper
+    paper.purge_removed(state)
     ext = json.load(open(EXT_FILE, encoding='utf-8')) if os.path.exists(EXT_FILE) else {}
 
     # 收集所有需要的 ticker
@@ -681,9 +701,9 @@ def build_state(fast=True):
     all_positions = []
     all_trades = list(state.get('trades', []))
 
-    for ag_id in ('claude', 'agy', 'codex', 'spark', 'muse'):
+    for ag_id in ('claude', 'spark', 'muse'):
         meta = AGENT_META[ag_id]
-        if ag_id in ('claude', 'agy', 'codex'):
+        if ag_id == 'claude':
             cash = float(state['accounts'].get(ag_id, {}).get('cash', START_CASH))
             pos_list = [dict(p) for p in state.get('positions', []) if p.get('agent') == ag_id]
             tr_list = [dict(t) for t in state.get('trades', []) if t.get('agent') == ag_id]
@@ -744,7 +764,7 @@ def build_state(fast=True):
         eq_note = ''
         info = ext.get(ag_id, {})
         rep_eq = info.get('equity_reported')
-        if ag_id in ('spark', 'muse') and rep_eq is not None and float(rep_eq) >= 1000:
+        if ag_id in ('spark', 'muse') and info.get('equity_source') != 'sheet' and rep_eq is not None and float(rep_eq) >= 1000:
             # 以最新一則回報的淨值為準；只有「持倉都抓得到即時報價」時才用即時股價重算（帳本 CSV 的淨值一律優先）
             live_ok = pos_list and all(p['ticker'] in quotes for p in pos_list)
             if info.get('equity_source') == 'csv' or not live_ok:
@@ -768,7 +788,7 @@ def build_state(fast=True):
             'org': meta['org'],
             'style': meta['style'],
             'color': meta['color'],
-            'engine': meta['engine'],
+            'engine': '試算表下單' if _sheet_active(ag_id) else meta['engine'],
             'cash': round(cash, 2),
             'cash_pct': round(cash / eq * 100.0, 1) if eq > 0 else 100.0,
             'equity': round(eq, 2),

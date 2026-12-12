@@ -478,9 +478,9 @@ MSFT｜減碼｜停損 $520｜停利 $560｜R:R 1.4｜跌破季線
         T = '2026-10-21T09:00:00-04:00'
         MAO.record_advice('claude', [{'ticker': 'TGT', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'TGT': 100})
         MAO.record_advice('claude', [{'ticker': 'BTH', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'BTH': 100})
-        MAO.record_advice('agy', [{'ticker': 'GAP', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'GAP': 100})
-        MAO.record_advice('agy', [{'ticker': 'OLD', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'OLD': 100})
-        MAO.record_advice('codex', [{'ticker': 'BAD', 'action': '出場', 'stop': None, 'target': None, 'reason': ''}], when=T, prices={'BAD': 100})
+        MAO.record_advice('spark', [{'ticker': 'GAP', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'GAP': 100})
+        MAO.record_advice('spark', [{'ticker': 'OLD', 'action': '續抱', 'stop': 90, 'target': 120, 'reason': ''}], when=T, prices={'OLD': 100})
+        MAO.record_advice('muse', [{'ticker': 'BAD', 'action': '出場', 'stop': None, 'target': None, 'reason': ''}], when=T, prices={'BAD': 100})
         bars = {
             'TGT': [self.bar('2026-10-21T08:55:00-04:00', 100, 130, 80, 100),            # 建議前的 K 不算
                     self.bar('2026-10-21T09:05:00-04:00', 101, 121, 95, 118)],           # 先碰停利
@@ -497,8 +497,8 @@ MSFT｜減碼｜停損 $520｜停利 $560｜R:R 1.4｜跌破季線
         self.assertEqual(by['BAD']['status'], 'unscored')
         lb = {x['agent']: x for x in MAO.leaderboard()}
         self.assertEqual((lb['claude']['hit_rate'], lb['claude']['avg_r'], lb['claude']['sim_pnl']), (50.0, 0.5, 100.0))
-        self.assertEqual((lb['agy']['avg_r'], lb['agy']['expired']), (-0.8, 1))
-        self.assertEqual(lb['codex']['scored'], 0)
+        self.assertEqual((lb['spark']['avg_r'], lb['spark']['expired']), (-0.8, 1))
+        self.assertEqual(lb['muse']['scored'], 0)
 
     def test_new_advice_supersedes_old_at_current_price(self):
         MAO.record_advice('spark', [{'ticker': 'NVDA', 'action': '續抱', 'stop': 200, 'target': 240, 'reason': ''}], when='2026-10-21T08:50:00-04:00', prices={'NVDA': 210})
@@ -511,9 +511,9 @@ MSFT｜減碼｜停損 $520｜停利 $560｜R:R 1.4｜跌破季線
 
     def test_ranking_needs_min_settled(self):
         recs = [{'agent': 'claude', 'scored': True, 'status': 'target', 'r': 3.0, 'ret': 5, 'ticker': 'A', 'price': 1, 'stop': 0.5}] + \
-               [{'agent': 'agy', 'scored': True, 'status': s, 'r': r, 'ret': 1, 'ticker': 'A', 'price': 1, 'stop': 0.5} for s, r in (('target', 1.0), ('stop', -1.0), ('target', 1.5))]
+               [{'agent': 'spark', 'scored': True, 'status': s, 'r': r, 'ret': 1, 'ticker': 'A', 'price': 1, 'stop': 0.5} for s, r in (('target', 1.0), ('stop', -1.0), ('target', 1.5))]
         lb = MAO.leaderboard(recs)
-        self.assertEqual([x['agent'] for x in lb][:2], ['agy', 'claude'])   # Claude 平均 R 較高但只結算 1 筆，排在後面
+        self.assertEqual([x['agent'] for x in lb][:2], ['spark', 'claude'])   # Claude 平均 R 較高但只結算 1 筆，排在後面
 
     # ---- 隱私：茂只出現在觀戰網頁與 Discord 每日戰報 ----
     def test_mao_not_in_ai_readable_outputs(self):

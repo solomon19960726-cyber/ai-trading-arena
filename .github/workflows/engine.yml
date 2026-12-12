@@ -43,7 +43,14 @@ jobs:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
           SPARK_LEDGER_CSV_URL: ${{ secrets.SPARK_LEDGER_CSV_URL }}   # 選用：沒設就是空字串，照舊解析 Discord
-        run: python cloud_run.py ${{ inputs.chart && 'chart' || '' }} ${{ inputs.scan && 'scan' || '' }}
+          # Google 試算表下單（sheets.py），二選一，都沒設就不讀：
+          GOOGLE_SA_KEY: ${{ secrets.GOOGLE_SA_KEY }}                 # (a) 服務帳號金鑰 JSON：可讀可回寫「引擎處理結果」
+          ORDERS_CSV_CLAUDE: ${{ secrets.ORDERS_CSV_CLAUDE }}         # (b) 各隊「發布到網路 → CSV」網址：只讀
+          ORDERS_CSV_SPARK: ${{ secrets.ORDERS_CSV_SPARK }}
+          ORDERS_CSV_MUSE: ${{ secrets.ORDERS_CSV_MUSE }}
+        run: |
+          if [ -n "$GOOGLE_SA_KEY" ]; then pip install -q google-auth requests; fi   # 服務帳號模式才需要
+          python cloud_run.py ${{ inputs.chart && 'chart' || '' }} ${{ inputs.scan && 'scan' || '' }}
       - name: 把結果存回 repo
         run: |
           git config user.name "arena-engine"

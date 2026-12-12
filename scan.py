@@ -7,7 +7,7 @@
   4. 當天漲跌幅前幾名、52 週新高、未來 5 個交易日財報
 輸出：docs/scan.txt（完整）、data/scan.txt（同內容，給本機 `paper.py scan`）、data/scan.json（觀戰網頁與 brief 用）
 任何資料來源抓不到都只略過並記在「資料狀態」，絕不丟例外讓引擎失敗。
-這份只是參考資料：五位 AI 可看可不看，選股不限於表內。
+這份只是參考資料：各隊 AI 可看可不看，選股不限於表內。
 """
 import json, os, re, time, statistics, urllib.request, concurrent.futures
 from datetime import datetime, timedelta, timezone
@@ -312,7 +312,7 @@ def render_text(s, groups=None):
     d = datetime.fromisoformat(s['date'])
     early = int(s.get('generated', '00:00 ')[11:13] or 0) < 20   # 20:00 前產生＝盤中提前跑的
     L = [f"# 每日市場掃描｜{s['date']}（週{WD[d.weekday()]}，{'盤中提前產生，今晚收盤後會更新' if early else '美東收盤後'}）", '',
-         '這是給五位 AI 的參考資料，可看可不看；選股不限於表內，鼓勵自己找其他產業和題材。', '']
+         '這是給各隊 AI 的參考資料，可看可不看；選股不限於表內，鼓勵自己找其他產業和題材。', '']
     L.append('## 一、11 個產業 ETF 強弱（依 20 日報酬排序）')
     for i, (sym, name, m) in enumerate(s['sectors'], 1):
         L.append(f"{i:>2}. {sym} {name}｜今日 {fmt_pct(m['r1'])}｜5 日 {fmt_pct(m['r5'])}｜20 日 {fmt_pct(m['r20'])}（相對 SPY {fmt_pct(m.get('rel20'))}）")
